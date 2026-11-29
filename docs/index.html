@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>土地の記憶カルテ ひろしま</title>
+<meta name="description" content="地図で場所を選ぶだけで、その土地の過去の土砂災害の記録、近くの防災重点ため池、浸水・土砂災害の想定、避難先の手がかりを1枚のカルテにまとめます。広島県 DoboX のオープンデータを使っています。">
+<meta property="og:title" content="土地の記憶カルテ ひろしま">
+<meta property="og:description" content="この土地で何があったか、を1枚に。広島県DoboXの災害記録から、わが家の避難カードまで。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css?v=20261129c">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">記</span>
+      <div>
+        <h1>土地の記憶カルテ</h1>
+        <p class="sub">ひろしま｜この土地で何があったか、を1枚に</p>
+      </div>
+    </div>
+    <form id="search" class="search" role="search">
+      <label for="q" class="vh">住所で探す</label>
+      <input id="q" type="search" placeholder="住所を入力（例：安佐南区八木）" autocomplete="street-address">
+      <button type="submit">探す</button>
+      <button type="button" id="locate" title="現在地のカルテを作る">現在地</button>
+    </form>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="map-wrap" aria-label="地図">
+    <div id="map"></div>
+    <div class="map-hint" id="hint">地図をタップすると、その地点のカルテを作ります</div>
+    <div class="samples" aria-label="例の地点">
+      <span>例：</span>
+      <button type="button" data-ll="34.4840,132.4935">安佐南区八木三丁目</button>
+      <button type="button" data-ll="34.3040,132.5120">坂町小屋浦</button>
+      <button type="button" data-ll="34.2880,132.5200">呉市天応</button>
+      <button type="button" data-ll="34.5600,133.3900">福山市神辺町</button>
+    </div>
+  </section>
+
+  <section class="chart" id="chart" aria-live="polite">
+    <div class="chart-empty" id="empty">
+      <h2>どこのカルテを作りますか</h2>
+      <p>住所を入れるか、地図をタップしてください。その地点について、次の5つをまとめます。</p>
+      <ol>
+        <li>この土地で過去に起きた土砂災害の記録</li>
+        <li>土砂災害警戒区域・洪水の浸水想定（地点の判定）</li>
+        <li>近くの防災重点ため池</li>
+        <li>災害の種類に合った指定緊急避難場所</li>
+        <li>様子を見られるライブカメラ</li>
+      </ol>
+    </div>
+    <div id="result" hidden></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p><strong>データ出典</strong>：広島県インフラマネジメント基盤（DoboX）「過去に発生した災害情報」（砂防課）「ため池基本情報」（ため池・農地防災担当）「県内のカメラ情報」（建設DX担当）「非常用電話位置情報」（NTT西日本）をCC BY 4.0に基づき加工して利用／国土地理院「重ねるハザードマップ」タイル（洪水浸水想定区域・土砂災害警戒区域）・指定緊急避難場所データ・地理院地図・住所検索API。</p>
+    <p>このカルテは公開データをもとにした目安です。区域の正式な指定や避難所の開設状況は、市町のハザードマップと発表をご確認ください。DoboXデータチャレンジ2026 応募作品。</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js?v=20261129c"></script>
+</body>
+</html>
