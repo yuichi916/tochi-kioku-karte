@@ -25,7 +25,7 @@
     34215: '江田島市', 34302: '府中町', 34304: '海田町', 34307: '熊野町', 34309: '坂町', 34368: '安芸太田町', 34369: '北広島町',
     34431: '大崎上島町', 34462: '世羅町', 34545: '神石高原町',
   };
-  const DATA_VER = '20261129e';
+  const DATA_VER = '20261129f';
   const WALK = 80; // m/分（不動産の表示規約の目安）
 
   const state = { data: null, here: null, radius: 1000, place: '', haz: null };
@@ -429,8 +429,9 @@
       s.push(`半径${fmtDist(radius)}では、${dated[0].y}年の「${esc(dated[0].name)}」から${dated[dated.length - 1].y}年の「${esc(dated[dated.length - 1].name)}」まで、<strong>${events.length}回</strong>の土砂災害が記録されています。${dated.length === 2 ? `2つの災害の間は<strong>${g.gap}年</strong>です。` : `災害と災害の間は最も長くて<strong>${g.gap}年</strong>あいていました。`}${g.gap >= 30 ? "前の災害を知る人が少なくなったころに、次の災害が起きています。" : ""}`);
     } else if (dated.length === 1) {
       s.push(`半径${fmtDist(radius)}では、${dated[0].y}年の「${esc(dated[0].name)}」の記録が${dated[0].recs.length}件あります。`);
-    } else if (!dis.length) {
-      s.push(`半径${fmtDist(radius)}に土砂災害の記録はありません。記録がないことは、安全であることを意味しません。`);
+    } else if (!events.length) {
+      const m = dis.filter((d) => d.k === 'm').length;
+      s.push(`半径${fmtDist(radius)}に土砂災害の記録はありません${m ? `（砂防えん堤・砂留などの対策の記録は${m}件あります）` : ''}。記録がないことは、安全であることを意味しません。`);
     }
     const stones = dis.filter(isStone);
     if (stones.length) s.push(`近くには、災害を伝える<strong>碑が${stones.length}基</strong>残っています。`);
