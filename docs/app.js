@@ -25,7 +25,7 @@
     34215: '江田島市', 34302: '府中町', 34304: '海田町', 34307: '熊野町', 34309: '坂町', 34368: '安芸太田町', 34369: '北広島町',
     34431: '大崎上島町', 34462: '世羅町', 34545: '神石高原町',
   };
-  const DATA_VER = '20261129c';
+  const DATA_VER = '20261129d';
   const WALK = 80; // m/分（不動産の表示規約の目安）
 
   const state = { data: null, here: null, radius: 1000, place: '', haz: null };
@@ -453,7 +453,7 @@
     const dated = events.filter((e) => e.y);
     if (!dated.length) return '';
     const y0 = Math.min(1900, Math.floor(Math.min(...dated.map((e) => e.y)) / 25) * 25), y1 = new Date().getFullYear();
-    const W = 380, X0 = 14, X1 = W - 14;
+    const W = 380, X0 = 22, X1 = W - 22;
     const x = (y) => X0 + ((y - y0) / (y1 - y0)) * (X1 - X0);
     const ticks = [];
     for (let y = y0; y <= y1; y += 25) ticks.push(y);
@@ -467,7 +467,7 @@
       const stone = e.recs.some(isStone);
       return `<g><title>${e.y}年 ${esc(e.name)}（記録${e.recs.length}件）</title><circle cx="${cx}" cy="34" r="${r.toFixed(1)}" class="tl-dot${stone ? ' tl-stone' : ''}"/></g>`;
     }).join('');
-    const gap = g && g.gap >= 10 ? `<line x1="${x(g.a.y)}" x2="${x(g.b.y)}" y1="58" y2="58" class="tl-gap"/><text x="${(x(g.a.y) + x(g.b.y)) / 2}" y="72" class="tl-gaptext" text-anchor="middle">${g.gap}年のあいだ記録なし</text>` : '';
+    const gap = g && g.gap >= 10 ? `<line x1="${x(g.a.y)}" x2="${x(g.b.y)}" y1="58" y2="58" class="tl-gap"/><text x="${(x(g.a.y) + x(g.b.y)) / 2}" y="72" class="tl-gaptext" text-anchor="middle">${g.gap}年のあいだ災害の記録なし</text>` : '';
     return `<figure class="timeline" aria-label="災害の年表"><svg viewBox="0 0 ${W} 100" role="img">
       <line x1="${X0}" x2="${X1}" y1="34" y2="34" class="tl-axis"/>
       ${ticks.map((t) => `<line x1="${x(t)}" x2="${x(t)}" y1="30" y2="38" class="tl-axis"/><text x="${x(t)}" y="96" text-anchor="middle" class="tl-tick">${t}</text>`).join('')}
