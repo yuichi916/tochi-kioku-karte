@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>土地の記憶カルテ ひろしま 作品紹介ポスター</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<style>
+/* A4縦 1枚。上から「問い→答え→しくみ→データ→効果」の順に読む */
+:root {
+  --ink: #1d2b33; --muted: #52636c; --rule: #c9d4d9; --paper: #ffffff; --tint: #eef3f5;
+  --accent: #1f5f7a; --red: #a3203a; --orange: #c2521f; --gold: #a8780a;
+  --f-d: "Zen Kaku Gothic New", "Yu Gothic", sans-serif; --f-b: "BIZ UDPGothic", "Yu Gothic", sans-serif;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 210mm; height: 297mm; overflow: hidden; font-family: var(--f-b); color: var(--ink); background: var(--paper); font-size: 8pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { display: grid; grid-template-rows: auto auto auto auto auto 1fr auto; gap: 2.6mm; height: 297mm; padding: 0 9mm 5mm; }
+header { margin: 0 -9mm; padding: 4mm 9mm 3.4mm; background: var(--accent); color: #fff; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6mm; }
+.eyebrow { font-size: 7.6pt; letter-spacing: .12em; opacity: .9; }
+h1 { font-family: var(--f-d); font-weight: 900; font-size: 24pt; line-height: 1.1; margin: .8mm 0 1mm; letter-spacing: .03em; }
+h1 small { font-size: 15pt; font-weight: 700; margin-left: 2mm; }
+.catch { font-family: var(--f-d); font-weight: 700; font-size: 12.5pt; margin: 0; }
+.tags { display: flex; gap: 1.5mm; flex-wrap: wrap; justify-content: end; }
+.tag { border: 1px solid rgba(255,255,255,.8); border-radius: 1mm; padding: .4mm 2mm; font-size: 7.6pt; white-space: nowrap; }
+
+h2 { font-family: var(--f-d); font-weight: 900; font-size: 10.6pt; margin: 0 0 1.4mm; display: flex; align-items: baseline; gap: 2mm; color: var(--accent); }
+h2 .req { font-family: var(--f-b); font-size: 6.6pt; font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+p { margin: 0 0 1.2mm; }
+strong { color: var(--red); }
+.box { border: 1px solid var(--rule); border-radius: 1.5mm; padding: 2.6mm 3mm; }
+img { display: block; width: 100%; border: 1px solid var(--rule); border-radius: 1mm; }
+figcaption { font-size: 6.8pt; color: var(--muted); margin-top: .8mm; line-height: 1.4; }
+
+/* 1. 問い */
+.hook { display: grid; grid-template-columns: 70mm 1fr; gap: 4mm; align-items: start; }
+.hook-text { display: grid; align-content: start; gap: 1.6mm; }
+.big { font-family: var(--f-d); font-weight: 900; font-size: 34pt; line-height: 1; color: var(--gold); }
+.big span { font-size: 14pt; color: var(--ink); margin-left: 1mm; }
+.story { font-size: 8.1pt; line-height: 1.55; }
+.story b { font-family: var(--f-d); }
+.problem { background: var(--tint); border-left: 1.2mm solid var(--accent); padding: 1.6mm 2.4mm; border-radius: 0 1.2mm 1.2mm 0; font-size: 7.8pt; line-height: 1.5; }
+.problem b { font-family: var(--f-d); font-size: 9pt; display: block; margin-bottom: .6mm; }
+
+/* 2. しくみ */
+.how { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; }
+.step { display: grid; grid-template-rows: auto auto 1fr; gap: 1.2mm; }
+.step .no { font-family: var(--f-d); font-weight: 900; color: #fff; background: var(--accent); width: 5.6mm; height: 5.6mm; border-radius: 50%; display: grid; place-items: center; font-size: 8.6pt; }
+.step h3 { font-family: var(--f-d); font-size: 9.4pt; margin: 0; display: flex; gap: 1.6mm; align-items: center; }
+.step p { font-size: 7.4pt; line-height: 1.45; margin: 0; }
+.shot { height: 25mm; overflow: hidden; border: 1px solid var(--rule); border-radius: 1mm; }
+.shot img { border: 0; border-radius: 0; }
+
+/* 3. データ・工夫 */
+.two { display: grid; grid-template-columns: 1.15fr 1fr; gap: 4mm; }
+table { width: 100%; border-collapse: collapse; font-size: 7pt; line-height: 1.35; }
+th, td { text-align: left; vertical-align: top; padding: .6mm 1mm; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; white-space: nowrap; }
+th .by { font-weight: 400; color: var(--muted); font-size: 6pt; margin-left: 1mm; } th { white-space: nowrap; }
+thead th { font-size: 6.8pt; color: var(--muted); border-bottom: 1.2px solid var(--ink); }
+ul.pts { margin: 0; padding: 0; list-style: none; display: grid; gap: .9mm; }
+ul.pts li { display: grid; grid-template-columns: 3.6mm 1fr; gap: .8mm; font-size: 7.4pt; line-height: 1.45; }
+ul.pts li::before { content: ""; width: 2.2mm; height: 2.2mm; margin-top: 1.1mm; background: var(--orange); border-radius: .4mm; }
+ul.pts b { font-family: var(--f-d); }
+
+/* 4. 効果 */
+.effect { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; }
+.persona { background: var(--tint); border-radius: 1.5mm; padding: 1.6mm 2.2mm; font-size: 7.3pt; line-height: 1.45; }
+.persona .who { font-family: var(--f-d); font-weight: 700; font-size: 8.6pt; color: var(--accent); margin-bottom: .6mm; }
+.nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: 1.6mm; }
+.num { border-top: 1.2px solid var(--ink); padding-top: 1mm; }
+.num .v { font-family: var(--f-d); font-weight: 900; font-size: 13pt; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.num .v small { font-size: 8pt; }
+.num .l { font-size: 6.8pt; color: var(--muted); line-height: 1.35; }
+
+/* 5. 展望・URL */
+.foot { display: grid; grid-template-columns: 1fr 64mm; gap: 4mm; align-items: start; }
+.url { display: grid; grid-template-columns: 20mm 1fr; gap: 2.4mm; align-items: center; border: 1.4px solid var(--accent); border-radius: 1.5mm; padding: 2mm; }
+.url svg { width: 20mm; height: 20mm; display: block; }
+.url .t { font-size: 7pt; line-height: 1.45; white-space: nowrap; }
+.url .t b { font-family: var(--f-d); font-size: 8.2pt; color: var(--accent); display: block; }
+.credit { font-size: 6.2pt; color: var(--muted); line-height: 1.45; border-top: 1px solid var(--rule); padding-top: 1.4mm; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div>
+    <div class="eyebrow">DoboXデータチャレンジ2026　作品紹介</div>
+    <h1>土地の記憶カルテ<small>ひろしま</small></h1>
+    <p class="catch">この土地で何があったか、を1枚に。</p>
+  </div>
+  <div class="tags"><span class="tag">テーマ：防災</span><span class="tag">アプリケーション</span><span class="tag">ログイン不要・公開中</span></div>
+</header>
+
+<section class="hook">
+  <div class="hook-text">
+    <div class="big">111<span>年</span></div>
+    <p class="story"><b>1907年</b>、坂町小屋浦の天地川で土石流が集落を襲い、死者44名・家屋流失43棟の被害が出た（県の記録）。地域には碑「報恩」が残り、記録は県に保存された。<b>2018年</b>、同じ天地川でふたたび土石流が起きた。国土地理院が「自然災害伝承碑」の取組を始めたきっかけは、この坂町で撮られた1枚の写真だった。</p>
+    <div class="problem"><b>解決したい課題<br>記録はあった。届いていなかった。</b>DoboXには1907〜2021年の土砂災害の記録が424件ある。けれども住所からは引けず、住む人・新しく住む人が「自分の土地の過去」として目にする機会がない。ハザードマップは「起きうること」を示すが、「ここで起きたこと」は示さない。</div>
+  </div>
+  <figure style="margin:0">
+    <img src="c_summary2.jpg" alt="坂町小屋浦のカルテ。まとめ文と災害の年表">
+    <figcaption>実際の画面（坂町小屋浦）。まとめ文と年表で、2つの災害の間が111年あいていたことが一目で分かる。</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>内容・特徴　地点を選ぶだけで、記憶 → リスク → 行動 の1枚に <span class="req">必須：内容・特徴／画像</span></h2>
+  <div class="how">
+    <div class="step">
+      <h3><span class="no">1</span>この土地の記憶</h3>
+      <div class="shot"><img src="c_map.jpg" alt="地図" style="margin-top:-6mm"></div>
+      <p>地図をタップか住所を入力。周りの記録を<b>災害ごとに束ね</b>、年表と「災害の間隔」で示す。碑や砂防えん堤も区別。</p>
+    </div>
+    <div class="step">
+      <h3><span class="no">2</span>いまのリスクと避難先</h3>
+      <div class="shot"><img src="c_shelter.jpg" alt="避難先の候補" style="margin-top:-1mm"></div>
+      <p>警戒区域・浸水深を地点で判定。避難先は、その災害に<b>対応した</b>指定緊急避難場所を近い順に。ため池・カメラも。</p>
+    </div>
+    <div class="step">
+      <h3><span class="no">3</span>わが家の避難カード</h3>
+      <div class="shot"><img src="c_card.jpg" alt="避難カード" style="margin-top:-4mm"></div>
+      <p>所見から下書きを自動作成。家族で直して印刷し、県LINE「わが家の避難計画」と年2回の見直し日へつなぐ。</p>
+    </div>
+  </div>
+</section>
+
+<section class="two">
+  <div>
+    <h2>オープンデータの活用 <span class="req">必須</span></h2>
+    <table>
+      
+      <tbody>
+        <tr><th>過去に発生した災害情報<span class="by">DoboX 砂防課</span></th><td>地点から逆引きし、災害ごとに束ねて年表・間隔・碑を表示</td></tr>
+        <tr><th>ため池基本情報<span class="by">DoboX</span></th><td>半径内の防災重点ため池と、ため池ハザードマップ(PDF)</td></tr>
+        <tr><th>県内のカメラ情報<span class="by">DoboX</span></th><td>「いつもの川・道」を晴れの日に見ておく</td></tr>
+        <tr><th>非常用電話位置情報<span class="by">DoboX NTT西日本</span></th><td>災害時に使える特設公衆電話の場所</td></tr>
+        <tr><th>重ねるハザードマップ<span class="by">国土地理院</span></th><td>タイル画像の色を地点で読み取り、区域・浸水深を判定</td></tr>
+        <tr><th>指定緊急避難場所<span class="by">国土地理院</span></th><td>土砂災害／洪水に対応した場所だけを距離順に</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>工夫点・独創性</h2>
+    <ul class="pts">
+      <li><span><b>「記録の空白」を見せる。</b>災害と災害の間の年数を計算して年表に描く。記憶が世代で薄れることを、データで伝える。</span></li>
+      <li><span><b>424件を地点で引ける形に。</b>写真単位の記録を災害の出来事に束ね直し、災害・伝承碑（40件）・対策を見分ける。</span></li>
+      <li><span><b>サーバー不要の地点判定。</b>公開タイルの1画素を読む方式で、区域指定の更新に自動で追従。運用費はほぼゼロ。</span></li>
+      <li><span><b>専門用語を生活の言葉に。</b>「0.5〜3m」は「1階の床上まで」。UDフォント、色と文字の二重表示、スマホ・印刷対応。</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>成果・期待される効果 <span class="req">必須</span></h2>
+  <div class="effect">
+    <div class="persona"><div class="who">自主防災会の役員</div>印刷すれば学習会の資料に。「この碑を知っていた人は？」から話し合える。</div>
+    <div class="persona"><div class="who">転入した子育て世帯</div>住所だけで、新居の周りの過去の災害と避難先が分かる。避難カードを冷蔵庫に。</div>
+    <div class="persona"><div class="who">離れて住む家族</div>親の家のカルテをリンクで共有。大雨の前に「レベル3で移動」を確かめ合える。</div>
+  </div>
+  <div class="nums">
+    <div class="num"><div class="v">424<small>件</small></div><div class="l">地点から引ける県の災害記録</div></div>
+    <div class="num"><div class="v">26<small>市区町</small></div><div class="l">県内どこでも同じ操作</div></div>
+    <div class="num"><div class="v">1<small>タップ</small></div><div class="l">ログイン不要・URLで共有</div></div>
+    <div class="num"><div class="v">0<small>円</small></div><div class="l">運用費なし・コード公開</div></div>
+  </div>
+</section>
+
+<section class="foot">
+  <div>
+    <h2>今後の展望</h2>
+    <ul class="pts">
+      <li><span><b>住民との実証：</b>自主防災会・学校で使い、「知らなかった災害があった」人の割合を測って改善。</span></li>
+      <li><span><b>雨と記録をつなぐ：</b>DoboXの雨量・水位データで「記録と同じくらいの雨が、いま降っている」と伝える。</span></li>
+      <li><span><b>地区版と投稿：</b>学区単位の1枚と、住民が碑や言い伝えを投稿して記録を増やす仕組み。</span></li>
+    </ul>
+  </div>
+  <div class="url">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h33v33H0z"/><path stroke="#000000" d="M0 0.5h7m1 0h4m1 0h2m2 0h2m2 0h2m3 0h7M0 1.5h1m5 0h1m5 0h1m5 0h1m3 0h1m3 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m4 0h3m1 0h3m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m2 0h2m1 0h1m4 0h1m2 0h2m1 0h1m2 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m2 0h1m1 0h2m11 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 7.5h1m4 0h1m7 0h1m1 0h1M0 8.5h1m1 0h1m3 0h2m3 0h1m7 0h1m2 0h3m2 0h1m2 0h1m1 0h1M1 9.5h3m3 0h1m1 0h1m2 0h2m1 0h10m1 0h1m2 0h1m2 0h1M3 10.5h2m1 0h2m3 0h2m2 0h1m1 0h1m1 0h1m3 0h1m2 0h1m2 0h4M0 11.5h2m1 0h2m2 0h5m1 0h1m1 0h2m5 0h2m1 0h1m1 0h3m1 0h1M1 12.5h6m1 0h2m2 0h2m2 0h1m1 0h1m3 0h2m1 0h2m4 0h1M0 13.5h2m6 0h2m3 0h1m5 0h1m1 0h1m1 0h2m1 0h2m1 0h4M1 14.5h6m2 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h4m5 0h1m1 0h1M4 15.5h1m5 0h3m2 0h1m2 0h2m2 0h2m1 0h2m1 0h2M1 16.5h1m1 0h4m1 0h1m1 0h2m1 0h1m1 0h2m2 0h2m1 0h3m1 0h2m1 0h1m1 0h1M1 17.5h2m1 0h2m2 0h2m5 0h1m3 0h2m1 0h5m2 0h1m2 0h1M0 18.5h1m1 0h1m1 0h1m1 0h2m3 0h2m2 0h1m1 0h3m2 0h2m3 0h1m1 0h2m1 0h1M1 19.5h1m1 0h1m3 0h1m1 0h2m1 0h1m1 0h3m2 0h2m1 0h1m2 0h1m2 0h2M3 20.5h1m2 0h4m1 0h1m1 0h2m1 0h1m1 0h2m2 0h1m3 0h2m3 0h1M2 21.5h1m4 0h2m2 0h3m4 0h2m2 0h3m1 0h2m2 0h1m1 0h1M0 22.5h3m3 0h6m1 0h2m1 0h1m1 0h6m1 0h1m6 0h1M4 23.5h1m3 0h1m2 0h3m5 0h2m1 0h1m2 0h1m1 0h3m2 0h1M0 24.5h2m1 0h1m1 0h2m2 0h4m1 0h3m1 0h1m1 0h1m1 0h8m2 0h1M8 25.5h2m5 0h3m1 0h2m1 0h1m1 0h1m3 0h1m3 0h1M0 26.5h7m1 0h3m1 0h2m1 0h1m1 0h4m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1M0 27.5h1m5 0h1m2 0h1m2 0h1m6 0h2m1 0h3m3 0h2m1 0h2M0 28.5h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h2m3 0h1m1 0h1m1 0h7m2 0h2M0 29.5h1m1 0h3m1 0h1m2 0h3m5 0h3m2 0h2m1 0h1m1 0h2m1 0h3M0 30.5h1m1 0h3m1 0h1m1 0h2m1 0h2m2 0h2m2 0h2m3 0h1m2 0h2m1 0h3M0 31.5h1m5 0h1m2 0h6m5 0h1m3 0h1m1 0h4M0 32.5h7m1 0h2m2 0h2m1 0h2m2 0h2m1 0h1m1 0h1m2 0h3m2 0h1"/></svg>
+
+    <div class="t"><b>今すぐ試せます</b>yuichi916.github.io<br>/tochi-kioku-karte/<br><span style="color:var(--muted)">QRは小屋浦のカルテ</span></div>
+  </div>
+</section>
+
+<div class="credit">出典：広島県インフラマネジメント基盤（DoboX）「過去に発生した災害情報」（砂防課）「ため池基本情報」（ため池・農地防災担当）「県内のカメラ情報」（建設DX担当）「非常用電話位置情報」（NTT西日本）をCC BY 4.0に基づき加工。国土地理院「重ねるハザードマップ」・指定緊急避難場所データ・地理院地図・住所検索API、「自然災害伝承碑」資料。カルテは目安であり、区域の指定や避難情報は市町の発表で確認するよう画面で案内している。</div>
+
+</div>
+</body>
+</html>

@@ -25,7 +25,7 @@
     34215: '江田島市', 34302: '府中町', 34304: '海田町', 34307: '熊野町', 34309: '坂町', 34368: '安芸太田町', 34369: '北広島町',
     34431: '大崎上島町', 34462: '世羅町', 34545: '神石高原町',
   };
-  const DATA_VER = '20261129d';
+  const DATA_VER = '20261129e';
   const WALK = 80; // m/分（不動産の表示規約の目安）
 
   const state = { data: null, here: null, radius: 1000, place: '', haz: null };
@@ -309,7 +309,7 @@
       <p class="summary">${summary}</p>
 
       <section class="sec">
-        <h2>この土地の記憶 <span class="cnt">半径${fmtDist(radius)}・${disEv.length}つの災害${events.length > disEv.length ? `・対策の記録${events.length - disEv.length}つ` : ''}</span>${SRC('DoboX 砂防課')}</h2>
+        <h2>この土地の記憶 <span class="cnt">半径${fmtDist(radius)}・${disEv.length}つの災害${events.length > disEv.length ? `・対策や記録集${events.length - disEv.length}件` : ''}</span>${SRC('DoboX 砂防課')}</h2>
         ${dis.length ? `<p class="lead">広島県砂防課が残している過去の土砂災害の記録を、災害ごとにまとめました。新しい順です。</p>
           ${timeline(events)}
           <ul class="list" id="dis-list">${events.map((e, i) => disItem(e, i)).join('')}</ul>
@@ -473,7 +473,7 @@
       ${ticks.map((t) => `<line x1="${x(t)}" x2="${x(t)}" y1="30" y2="38" class="tl-axis"/><text x="${x(t)}" y="96" text-anchor="middle" class="tl-tick">${t}</text>`).join('')}
       <line x1="${x(y1)}" x2="${x(y1)}" y1="14" y2="44" class="tl-now"/><text x="${x(y1)}" y="10" text-anchor="end" class="tl-tick">今</text>
       ${gap}${dots}
-    </svg><figcaption>●は災害（大きさは記録の数）、<span class="tl-key"></span>は碑などの伝承が残る災害${sorted.some((e) => e.kind === 'm') ? '、<span class="tl-key sq"></span>は砂防えん堤などの対策' : ''}。</figcaption></figure>`;
+    </svg><figcaption>●は災害（大きさは記録の数）、<span class="tl-key"></span>は碑などの伝承が残る災害${sorted.some((e) => e.kind === 'm') ? '、<span class="tl-key sq"></span>は砂防えん堤などの対策や記録集' : ''}。</figcaption></figure>`;
   }
 
   // ---------- 避難カード（この端末だけに保存） ----------
@@ -517,7 +517,7 @@
     const links = e.recs.slice(0, 4).map((d) => `<li>${isStone(d) ? '<span class="stone">碑</span>' : ''}${safeUrl(d.u) ? `<a href="${esc(safeUrl(d.u))}" target="_blank" rel="noopener">${esc(d.t)}</a>` : esc(d.t)}
       <button type="button" class="goto" data-la="${d.la}" data-lo="${d.lo}" data-t="${esc(d.t)}" title="地図でこの場所を見る">地図（${fmtDist(d.d)}）</button></li>`).join('');
     return `<li class="item${e.kind === 'm' ? ' is-m' : ''}"${i >= 4 ? ' hidden' : ''}><div class="yr">${e.y ?? '—'}<small>${esc(wareki(e.y))}</small></div><div>
-      <div class="tt">${e.kind === 'm' ? '<span class="kind-m">対策</span>' : ''}${esc(e.name)}</div>
+      <div class="tt">${e.kind === 'm' ? '<span class="kind-m">対策・記録</span>' : ''}${esc(e.name)}</div>
       <div class="dist">記録${e.recs.length}件・いちばん近い記録まで${fmtDist(first.d)}</div>
       <div class="cm">${esc(cm)}</div>
       <ul class="recs">${links}</ul>${e.recs.length > 4 ? `<div class="dist">ほか${e.recs.length - 4}件</div>` : ''}</div></li>`;
