@@ -25,7 +25,7 @@
   const KIND_COLOR = { 洪水: '#2b6cb0', 土砂災害: '#8a5a2b', 地震: '#7a4fa0', 津波: '#1d3f8f', 高潮: '#1f8a8a', 火山災害: '#b8322a', その他: '#6b7780' };
   const SH_KIND = { 1: '洪水', 2: '土砂災害', 3: '高潮', 4: '地震', 5: '津波', 6: '大規模な火事', 7: '内水氾濫', 8: '火山' };
   const WALK = 80; // m/分（不動産の表示規約の目安）
-  const VER = '20261206a';
+  const VER = '20261206b';
   const NOW = new Date().getFullYear();
 
   const state = { here: null, radius: 5000, place: '', lf: null };
@@ -433,7 +433,7 @@
   function render() {
     const { here, radius, haz, lf } = state;
     if (ring) ring.remove();
-    ring = L.circle([here.la, here.lo], { radius, color: '#1f5f7a', weight: 1.5, fill: false, dashArray: '4 4', interactive: false }).addTo(map);
+    ring = L.circle([here.la, here.lo], { radius, color: '#26466c', weight: 1.2, fill: false, dashArray: '5 4', interactive: false }).addTo(map);
 
     const loreAll = state.lore || [];
     const stones = loreAll.filter((s) => s.d <= radius);
@@ -482,16 +482,16 @@
     ].join('');
 
     const tiles = [
-      { to: 's-kioku', ic: 'past', k: '過去の災害', lv: pastLv, v: events.length ? `${events.length}<small>つ</small>` : '0<small>つ</small>',
+      { to: 's-kioku', kn: '一', k: '過去の災害', lv: pastLv, v: events.length ? `${events.length}<small>つ</small>` : '0<small>つ</small>',
         n: lastEv ? `最後は${lastEv.y}年（${since}年前）` : nearest && state.lore ? `いちばん近い碑は${fmtDist(nearest.d)}先` : '碑の記録なし',
         b: since >= 50 && since >= (gap ? gap.gap : 0) ? `${since}年 記録なし` : gap && gap.gap >= 50 ? `${gap.gap}年の空白` : '' },
-      { to: 's-naritachi', ic: 'land', k: '土地の成り立ち', lv: landLv, v: land ? esc(nrm(land.name)) : '分類なし', long: land && nrm(land.name).length > 6,
+      { to: 's-naritachi', kn: '二', k: '土地の成り立ち', lv: landLv, v: land ? esc(nrm(land.name)) : '分類なし', long: land && nrm(land.name).length > 6,
         n: lfs ? esc(lfs[0]) : lf.err ? '読み込めませんでした' : '詳しい地形分類のない地域', b: base0 ? `もとは${esc(nrm(base0.name))}` : lf.swale ? '明治期は低湿地' : '' },
-      { to: 's-ima', ic: 'water', k: 'いまの想定（最大）', lv: nowLv,
+      { to: 's-ima', kn: '三', k: 'いまの想定（最大）', lv: nowLv,
         v: deep ? (deep.h.max == null ? '浸水' : esc(deep.h.label)) : haz.sed.length ? '土砂' : haz.err ? '—' : 'なし',
         n: deep ? `${deep.t.replace(/の?とき$/, '')}・${depthWord(deep.h)}` : haz.sed.length ? `土砂災害${sedSp ? '特別' : ''}警戒区域（${haz.sed.map((x) => x.name).join('・')}）` : haz.err ? '判定できませんでした' : '浸水・土砂の想定区域の外',
         b: [haz.hanran && '家屋倒壊', deep && haz.sed.length && (sedSp ? '土砂 特別警戒' : '土砂災害警戒')].filter(Boolean).join('・') + (haz.hanran || (deep && haz.sed.length) ? '区域' : '') },
-      { to: 's-hinan', ic: 'flag', k: '避難先', lv: shLv, v: sh0 ? `徒歩${walk(sh0.d)}<small>分</small>` : '—',
+      { to: 's-hinan', kn: '四', k: '避難先', lv: shLv, v: sh0 ? `徒歩${walk(sh0.d)}<small>分</small>` : '—',
         n: sh0 ? `${shKindName}のとき・${fmtDist(sh0.d)}` : '読み込めませんでした', b: sh0 && sh0.d > 3000 ? '3km以内になし' : '' },
     ];
 
@@ -506,25 +506,27 @@
 
     $('#result').innerHTML = `
       ${state.sample ? `<p class="sample">例として <b>${esc(state.place)}</b> を表示しています。住所を入れるか地図をタップすると、その場所のカルテになります。</p>` : ''}
-      <div class="k-head">
-        <div class="k-id">
-          <h2 class="k-place">${esc(state.place)}</h2>
-          <p class="k-meta">土地の記憶カルテ・${dstr}作成</p>
-        </div>
+      <div class="sheet-h">
+        <div><span class="sheet-name">土地の記憶カルテ</span><span class="sheet-no">北緯 ${here.la.toFixed(4)}°　東経 ${here.lo.toFixed(4)}°</span></div>
         <div class="k-actions">
           <button type="button" class="btn ghost" id="b-share">${ic('link')}<span>共有</span></button>
           <button type="button" class="btn ghost" id="b-print">${ic('print')}<span>印刷</span></button>
         </div>
       </div>
-
+      <table class="form">
+        <tr><th scope="row">所在地</th><td colspan="3"><h2 class="k-place">${esc(state.place)}</h2></td></tr>
+        <tr><th scope="row">作成日</th><td>${dstr}</td><th scope="row">碑の範囲</th><td>半径${fmtDist(radius)}</td></tr>
+      </table>
       <div class="verdict" data-lv="${vLv}">
+        <div class="v-label">所見</div>
         <p class="v-h">${head}</p>
         <p class="v-s">${sub}</p>
+        ${vLv >= 2 ? `<span class="stamp" aria-label="要確認">要確認<small>${today.getMonth() + 1}.${today.getDate()}</small></span>` : ''}
       </div>
 
       <div class="tiles">
         ${tiles.map((t) => `<a class="tile" href="#${t.to}" data-to="${t.to}" data-lv="${t.lv}">
-          <span class="t-k">${ic(t.ic)}${t.k}</span>
+          <span class="t-k"><i>${t.kn}</i><b>${t.k}</b></span>
           <span class="t-v${t.long ? ' long' : ''}">${t.v}</span>
           <span class="t-n">${t.n}</span>
           ${t.b ? `<span class="t-b">${t.b}</span>` : ''}
@@ -536,7 +538,7 @@
       </nav>
 
       <section class="sec" id="s-kioku">
-        <div class="sec-h"><h3>${ic('past')}この土地の記憶</h3>
+        <div class="sec-h"><h3><i class="kn">一</i>この土地の記憶</h3>
           <div class="seg" role="group" aria-label="碑を探す範囲">${[2000, 5000, 10000].map((r) => `<button type="button" data-r="${r}" aria-pressed="${r === radius}">${fmtDist(r)}</button>`).join('')}</div>
         </div>
         ${stones.length ? `
@@ -548,7 +550,7 @@
       </section>
 
       <section class="sec" id="s-naritachi">
-        <div class="sec-h"><h3>${ic('land')}土地の成り立ち</h3></div>
+        <div class="sec-h"><h3><i class="kn">二</i>土地の成り立ち</h3></div>
         ${land ? `<div class="lf2">
             <div class="lf2-t"><span class="lf2-name">${esc(nrm(land.name))}</span><span class="lf2-what">${esc(lfs[0])}</span></div>
             ${base0 ? `<div class="lf2-base">もとは <b>${esc(nrm(base0.name))}</b>（${esc(lfShort(base0)[0])}）</div>` : ''}
@@ -563,7 +565,7 @@
       </section>
 
       <section class="sec" id="s-ima">
-        <div class="sec-h"><h3>${ic('water')}いまの想定</h3></div>
+        <div class="sec-h"><h3><i class="kn">三</i>いまの想定</h3></div>
         <div class="hz">
           ${houseSvg(deep && deep.h, haz.sed.length)}
           <div class="hz-main">${deep ? `
@@ -590,7 +592,7 @@
       </section>
 
       <section class="sec" id="s-hinan">
-        <div class="sec-h"><h3>${ic('flag')}避難先</h3></div>
+        <div class="sec-h"><h3><i class="kn">四</i>避難先</h3></div>
         <ul class="sh">${state.shelBy.map(({ k, list }) => {
           const s = list[0];
           const lv = !s || s.d > 3000 ? 3 : s.d > 2000 ? 2 : s.d > 1000 ? 1 : 0;
@@ -603,12 +605,12 @@
       </section>
 
       <section class="sec" id="s-check">
-        <div class="sec-h"><h3>${ic('check')}契約の前に確かめること</h3><span class="cnt" id="chk-cnt">0/${checks.length}</span></div>
+        <div class="sec-h"><h3><i class="kn">五</i>契約の前に確かめること</h3><span class="cnt" id="chk-cnt">0/${checks.length}</span></div>
         <ul class="todo">${checks.map((c, i) => `<li><input type="checkbox" id="chk-${i}"><label for="chk-${i}"><b>${c.t}</b><span>${c.why}</span></label></li>`).join('')}</ul>
       </section>
 
       <section class="next">
-        <p class="next-h">次の段階　不動産情報ライブラリとつなぐ</p>
+        <p class="next-h">次の段階　不動産情報ライブラリとつなぐ（準備中）</p>
         <div class="flow">
           <span>災害履歴<small>XST001</small></span><span>取引価格・地価<small>XIT001・XPT002</small></span><span>液状化・盛土<small>XKT025・XKT020</small></span>
           ${ic('next')}<b>同じ年表に</b>
