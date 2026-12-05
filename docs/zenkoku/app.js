@@ -15,17 +15,17 @@
   };
   // 浸水深の凡例色（重ねるハザードマップの新しい凡例）
   const DEPTH = [
-    { rgb: [247, 245, 169], label: '0.5m未満', lv: 1, max: 0.5 },
-    { rgb: [255, 216, 192], label: '0.5〜3m', lv: 2, max: 3 },
-    { rgb: [255, 183, 183], label: '3〜5m', lv: 3, max: 5 },
-    { rgb: [255, 145, 145], label: '5〜10m', lv: 3, max: 10 },
-    { rgb: [242, 133, 201], label: '10〜20m', lv: 3, max: 20 },
-    { rgb: [220, 122, 220], label: '20m以上', lv: 3, max: 99 },
+    { rgb: [247, 245, 169], label: '0.5m未満', lv: 1, min: 0.2, max: 0.5 },
+    { rgb: [255, 216, 192], label: '0.5〜3m', lv: 2, min: 0.5, max: 3 },
+    { rgb: [255, 183, 183], label: '3〜5m', lv: 3, min: 3, max: 5 },
+    { rgb: [255, 145, 145], label: '5〜10m', lv: 3, min: 5, max: 10 },
+    { rgb: [242, 133, 201], label: '10〜20m', lv: 3, min: 10, max: 20 },
+    { rgb: [220, 122, 220], label: '20m以上', lv: 3, min: 20, max: 99 },
   ];
   const KIND_COLOR = { 洪水: '#2b6cb0', 土砂災害: '#8a5a2b', 地震: '#7a4fa0', 津波: '#1d3f8f', 高潮: '#1f8a8a', 火山災害: '#b8322a', その他: '#6b7780' };
   const SH_KIND = { 1: '洪水', 2: '土砂災害', 3: '高潮', 4: '地震', 5: '津波', 6: '大規模な火事', 7: '内水氾濫', 8: '火山' };
   const WALK = 80; // m/分（不動産の表示規約の目安）
-  const VER = '20261205a';
+  const VER = '20261206a';
   const NOW = new Date().getFullYear();
 
   const state = { here: null, radius: 5000, place: '', lf: null };
@@ -344,7 +344,7 @@
     $('#empty').hidden = true;
     const out = $('#result');
     out.hidden = false;
-    out.innerHTML = '<p class="k-label">カルテを作っています…（伝承碑・地形・ハザードを読み込み中）</p>';
+    out.innerHTML = `<div class="skel" aria-label="カルテを作っています"><div class="sk sk-h"></div><div class="sk sk-v"></div><div class="tiles">${'<div class="sk sk-t"></div>'.repeat(4)}</div><p class="fine">伝承碑・地形・ハザードを読み込んでいます…</p></div>`;
     const [name, haz, lf, lore] = await Promise.all([
       opts.name ? Promise.resolve(opts.name) : placeName(la, lo), hazardsAt(la, lo), landformAt(la, lo), loreAround(la, lo),
     ]);
@@ -393,6 +393,40 @@
     return best;
   }
 
+  // ---------- 表示の部品 ----------
+  const IC = {
+    past: '<path d="M7 21h10M9 21V8.5L12 5l3 3.5V21"/><path d="M11 11h2M11 14h2"/>',
+    land: '<path d="m12 4 9 4.5-9 4.5-9-4.5L12 4Z"/><path d="m3 13 9 4.5 9-4.5"/>',
+    water: '<path d="M3 14c2 0 2-1.6 4.5-1.6S9.5 14 12 14s2-1.6 4.5-1.6S18.5 14 21 14"/><path d="M3 19c2 0 2-1.6 4.5-1.6S9.5 19 12 19s2-1.6 4.5-1.6S18.5 19 21 19"/><path d="M12 3.5v6.5m-2.6-2.6L12 10l2.6-2.6"/>',
+    flag: '<path d="M6 21V4"/><path d="M6 4.5h11l-2.2 4 2.2 4H6"/>',
+    check: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    print: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 14h10v6H7z"/>',
+    next: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  };
+  const ic = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+  // 地形分類を、ひと言とリスクのタグに
+  const LF_SHORT = {
+    山地斜面等: ['山の斜面', ['土砂']], '崖・段丘崖': ['崖のそば', ['土砂']], 地すべり地形: ['過去に地すべりした斜面', ['土砂']],
+    '台地・段丘': ['周りより高く、地盤のよい土地', []], 山麓堆積地形: ['山すそに土砂がたまった土地', ['土砂', '揺れ']],
+    扇状地: ['谷の出口に土砂がたまった土地', ['浸水', '土砂']], 自然堤防: ['川の土砂が積もった、少し高い土地', ['浸水', '液状化']],
+    天井川等: ['川底が周りより高い川のそば', ['浸水']], '砂州・砂丘': ['砂が積もってできた土地', ['液状化']],
+    '凹地・浅い谷': ['雨水が集まりやすいくぼ地', ['浸水', '液状化']], '氾濫平野・海岸平野': ['川があふれてできた平地', ['浸水', '液状化', '揺れ']],
+    '後背低地・湿地': ['水がたまりやすい、低い湿地', ['浸水', '液状化', '揺れ']], 旧河道: ['昔、川が流れていた所', ['浸水', '液状化', '揺れ']],
+    落堀: ['堤防が切れたときにえぐれた所', ['浸水', '液状化']], '河川敷・浜': ['川原・浜', ['浸水', '液状化']],
+    旧水部: ['昔の池・沼・海を埋めた所', ['液状化', '揺れ']], 切土地: ['山や台地を削った土地', ['土砂']], 農耕平坦化地: ['畑にするため平らにした土地', ['土砂']],
+    干拓地: ['海や湖を干してつくった土地', ['浸水', '高潮', '液状化', '揺れ']], '盛土地・埋立地': ['土を盛って・埋めてつくった土地', ['浸水', '液状化', '揺れ']],
+    山地: ['山', ['土砂']], 残丘状地形: ['平地に残った小山', ['土砂']], カルスト地形: ['石灰岩の土地', ['陥没']], '丘陵・小起伏地': ['なだらかな丘', ['土砂']],
+    '火山地形（明瞭）': ['火山', ['噴火', '土砂']], '火山地形（やや不明瞭）': ['火山のすそ', ['土砂']], 火山性丘陵: ['火山でできた丘', ['土砂']],
+    火山麓地形: ['火山のふもと', ['噴火', '土砂']], 低地: ['川や海に近い、低い土地', ['浸水', '液状化', '揺れ']], 砂丘: ['砂丘', ['液状化']],
+    '山地・丘陵': ['山・丘', ['土砂']], 火山地形: ['火山', ['噴火', '土砂']],
+  };
+  const nrm = (s) => String(s || '').replace(/･/g, '・');
+  const lfShort = (x) => (x ? LF_SHORT[nrm(x.name)] || [x.risk.split('。')[0], []] : null);
+  const depthWord = (h) => (h.max == null ? '深さは地図で確認' : h.max <= 0.5 ? '床下ほど' : h.max <= 3 ? '1階が水につかる' : h.max <= 5 ? '2階まで水につかる' : h.max <= 10 ? '2階建てがほぼ沈む' : '家がすっぽり沈む');
+  const walk = (d) => Math.max(1, Math.round(d / WALK));
+  const num = (v) => (typeof v === 'number' ? v : 0);
+
   function render() {
     const { here, radius, haz, lf } = state;
     if (ring) ring.remove();
@@ -405,246 +439,367 @@
     const dated = events.filter((e) => e.y).sort((a, b) => a.y - b.y);
     const lastEv = dated[dated.length - 1];
     const gap = dated.length >= 2 ? maxGap(dated) : null;
+    const since = lastEv ? NOW - lastEv.y : null;
     const shList = state.shel || [];
     const sh0 = shList[0];
     const shKindName = SH_KIND[state.shKind];
+    const muniName = (state.place.match(/^.+?[都道府県](.+?[市区町村])/) || [])[1] || '市区町村';
+    const land = lf.art || lf.nat;
+    const base0 = lf.art && lf.nat ? lf.nat : null; // 人工地形の下の、もとの地形
+    const lfs = lfShort(land);
+    const tags = [...new Set([...(lfs ? lfs[1] : []), ...(base0 ? lfShort(base0)[1] : [])])];
 
-    // 所見カード
-    const F = [];
-    F.push({ t: `半径${fmtDist(radius)}の自然災害伝承碑`, lv: stones.length >= 3 ? 2 : stones.length ? 1 : 0, v: `${stones.length}基・${events.length}つの災害`,
-      n: lastEv ? `最後の記録は${lastEv.y}年（${NOW - lastEv.y}年前）` : nearest ? `いちばん近い碑まで ${fmtDist(nearest.d)}` : (state.lore ? '' : '読み込めませんでした') });
-    const nat = lf.nat, art = lf.art;
-    F.push({ t: '土地の成り立ち（地形分類）', lv: lfLevel((art && art.name) || (nat && nat.name)), v: [nat && nat.name, art && art.name].filter(Boolean).join('＋') || (lf.err ? '判定できませんでした' : '詳しい分類なし'),
-      n: lf.swale ? '明治期の地図では低湿地' : (nat || art ? '国土地理院の地形分類' : '主な平野部以外は詳しい分類がありません') });
-    F.push({ t: '洪水の浸水想定（最大規模）', lv: haz.flood ? haz.flood.lv : haz.err ? 'x' : 0, v: haz.flood ? haz.flood.label : haz.err ? '判定できませんでした' : '想定区域の外',
-      n: haz.flood ? (haz.flood.max > 3 ? '2階の床まで届く深さ' : haz.flood.max > 0.5 ? '1階の床上まで届く深さ' : haz.flood.max ? '床下〜くるぶし程度' : '') : '国・都道府県の管理河川の想定' });
-    if (haz.hanran) F.push({ t: '家屋倒壊等氾濫想定区域', lv: 3, v: '区域の中', n: '堤防が切れると、木造の家が流されるおそれ' });
-    F.push(haz.sed.length
-      ? { t: '土砂災害警戒区域', lv: haz.sed.some((s) => s.special) ? 3 : 2, v: haz.sed.some((s) => s.special) ? '特別警戒区域の中' : '警戒区域の中', n: haz.sed.map((s) => s.name + (s.special ? '（特別）' : '')).join('・') }
-      : { t: '土砂災害警戒区域', lv: haz.err ? 'x' : 0, v: haz.err ? '判定できませんでした' : '区域の外', n: '地図タイルでの地点判定' });
-    if (haz.tsunami) F.push({ t: '津波の浸水想定', lv: Math.max(2, haz.tsunami.lv), v: haz.tsunami.label, n: '都道府県の津波浸水想定' });
-    if (haz.takashio) F.push({ t: '高潮の浸水想定（最大規模）', lv: haz.takashio.lv, v: haz.takashio.label, n: '都道府県の高潮浸水想定' });
-    if (sh0) F.push({ t: `${shKindName}に対応した避難場所まで`, lv: sh0.d <= 1000 ? 0 : sh0.d <= 2000 ? 1 : 2, v: fmtDist(sh0.d), n: `${sh0.n}・徒歩約${Math.max(1, Math.round(sh0.d / WALK))}分（直線）` });
-    else F.push({ t: '避難場所', lv: 'x', v: '読み込めませんでした', n: '市区町村のハザードマップで確認してください' });
+    // いまの想定：いちばん深い浸水を主役に
+    const waters = [['flood', '川があふれたとき'], ['tsunami', '津波のとき'], ['takashio', '高潮のとき']]
+      .filter(([k]) => haz[k]).map(([k, t]) => ({ k, t, h: haz[k] }));
+    const deep = waters.slice().sort((a, b) => (b.h.max ?? 1) - (a.h.max ?? 1))[0];
+    const sedSp = haz.sed.some((s) => s.special);
+    const nowLv = haz.err && !waters.length && !haz.sed.length && !haz.hanran ? 'x'
+      : Math.max(0, ...waters.map((w) => (w.k === 'tsunami' ? Math.max(2, w.h.lv) : w.h.lv)), haz.hanran ? 3 : 0, haz.sed.length ? (sedSp ? 3 : 2) : 0);
+    const landLv = land ? lfLevel(land.name) : 'x';
+    const pastLv = events.length ? 2 : 0;
+    const shLv = !sh0 ? 'x' : sh0.d <= 1000 ? 0 : sh0.d <= 2000 ? 1 : sh0.d <= 3000 ? 2 : 3;
 
-    const summary = buildSummary({ stones, events, dated, lastEv, gap, nearest });
+    // ひと言の見出し
+    const kc = {};
+    events.forEach((e) => { kc[e.kind] = (kc[e.kind] || 0) + 1 + e.stones.length; });
+    const kr = Object.entries(kc).filter(([k]) => k !== 'その他').sort((a, b) => b[1] - a[1]);
+    const topKind = kr[0]?.[0] || (events.length ? 'その他' : undefined);
+    const topKinds = kr[1] && kr[1][1] >= kr[0][1] * 0.3 ? `${kr[0][0]}と${kr[1][0]}` : topKind;
+    const zones = [['高潮', haz.takashio, '高潮の浸水想定区域'], ['津波', haz.tsunami, '津波の浸水想定区域'], ['土砂災害', haz.sed.length, '土砂災害警戒区域'],
+      ['洪水', haz.hanran, '家屋倒壊等氾濫想定区域'], ['洪水', haz.flood && haz.flood.lv >= 2, '洪水の浸水想定区域']].filter((z) => z[1]);
+    const zone = zones.find((z) => kr.slice(0, 2).some(([k]) => k === z[0])) || zones[0];
+    const high = num(nowLv) >= 2;
+    const vLv = Math.max(num(nowLv), num(landLv), pastLv ? 1 : 0);
+    const head = topKind ? `${esc(topKinds === 'その他' ? '災害' : topKinds)}の記憶が残る土地` : state.lore ? '近くに災害の碑はない土地' : 'この土地のカルテ';
+    const sub = [
+      zone ? `いまも${zone[2]}の中です。` : '',
+      !topKind && state.lore ? '碑がない＝安全、ではありません。' : '',
+      high ? '契約の前に、建物の高さと避難の段取りまで確かめましょう。' : '下の「確かめること」を、不動産会社と確認しましょう。',
+    ].join('');
+
+    const tiles = [
+      { to: 's-kioku', ic: 'past', k: '過去の災害', lv: pastLv, v: events.length ? `${events.length}<small>つ</small>` : '0<small>つ</small>',
+        n: lastEv ? `最後は${lastEv.y}年（${since}年前）` : nearest && state.lore ? `いちばん近い碑は${fmtDist(nearest.d)}先` : '碑の記録なし',
+        b: since >= 50 && since >= (gap ? gap.gap : 0) ? `${since}年 記録なし` : gap && gap.gap >= 50 ? `${gap.gap}年の空白` : '' },
+      { to: 's-naritachi', ic: 'land', k: '土地の成り立ち', lv: landLv, v: land ? esc(nrm(land.name)) : '分類なし', long: land && nrm(land.name).length > 6,
+        n: lfs ? esc(lfs[0]) : lf.err ? '読み込めませんでした' : '詳しい地形分類のない地域', b: base0 ? `もとは${esc(nrm(base0.name))}` : lf.swale ? '明治期は低湿地' : '' },
+      { to: 's-ima', ic: 'water', k: 'いまの想定（最大）', lv: nowLv,
+        v: deep ? (deep.h.max == null ? '浸水' : esc(deep.h.label)) : haz.sed.length ? '土砂' : haz.err ? '—' : 'なし',
+        n: deep ? `${deep.t.replace('とき', '')}・${depthWord(deep.h)}` : haz.sed.length ? `土砂災害${sedSp ? '特別' : ''}警戒区域（${haz.sed.map((x) => x.name).join('・')}）` : haz.err ? '判定できませんでした' : '浸水・土砂の想定区域の外',
+        b: [haz.hanran && '家屋倒壊', deep && haz.sed.length && (sedSp ? '土砂 特別警戒' : '土砂災害警戒')].filter(Boolean).join('・') + (haz.hanran || (deep && haz.sed.length) ? '区域' : '') },
+      { to: 's-hinan', ic: 'flag', k: '避難先', lv: shLv, v: sh0 ? `徒歩${walk(sh0.d)}<small>分</small>` : '—',
+        n: sh0 ? `${shKindName}のとき・${fmtDist(sh0.d)}` : '読み込めませんでした', b: sh0 && sh0.d > 3000 ? '3km以内になし' : '' },
+    ];
+
     const checks = buildChecks({ stones, lastEv, sh0 });
     const today = new Date();
     const dstr = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
     const SRC = (t) => `<span class="src">${t}</span>`;
-    const muniName = (state.place.match(/^.+?[都道府県](.+?[市区町村])/) || [])[1] || '市区町村';
+    const insight = since >= 50 && since >= (gap ? gap.gap : 0)
+      ? `<p class="insight">最後の記録（${lastEv.y}年「${esc(lastEv.name)}」）から<b>${since}年</b>。当時を覚えている人は少なくなっています。</p>`
+      : gap && gap.gap >= 50 ? `<p class="insight"><b>${gap.gap}年</b>記録が途切れたあとに、「${esc(gap.b.name)}」（${gap.b.y}年）が起きました。</p>`
+        : lastEv ? `<p class="insight">最後の記録は<b>${lastEv.y}年</b>の「${esc(lastEv.name)}」です。</p>` : '';
 
     $('#result').innerHTML = `
-      ${state.sample ? `<p class="sample-note">例として<strong>${esc(state.place)}</strong>のカルテを表示しています。住所を入れるか地図をタップすると、あなたが住む（住もうとしている）場所のカルテになります。</p>` : ''}
+      ${state.sample ? `<p class="sample">例として <b>${esc(state.place)}</b> を表示しています。住所を入れるか地図をタップすると、その場所のカルテになります。</p>` : ''}
       <div class="k-head">
-        <div>
-          <div class="k-label">土地の記憶カルテ　全国版</div>
-          <p class="k-place">${esc(state.place)}</p>
-          <div class="k-meta">北緯 ${here.la.toFixed(5)}／東経 ${here.lo.toFixed(5)}・作成 ${dstr}</div>
+        <div class="k-id">
+          <h2 class="k-place">${esc(state.place)}</h2>
+          <p class="k-meta">土地の記憶カルテ・${dstr}作成</p>
         </div>
         <div class="k-actions">
-          <button type="button" id="b-print">印刷する</button>
-          <button type="button" id="b-copy">リンクをコピー</button>
+          <button type="button" class="btn ghost" id="b-share">${ic('link')}<span>共有</span></button>
+          <button type="button" class="btn ghost" id="b-print">${ic('print')}<span>印刷</span></button>
         </div>
       </div>
-      <div class="radius" role="group" aria-label="碑を探す範囲">碑を探す範囲：
-        ${[2000, 5000, 10000].map((r) => `<button type="button" data-r="${r}" aria-pressed="${r === radius}">${fmtDist(r)}</button>`).join('')}
-      </div>
-      <p class="summary">${summary}</p>
 
-      <section class="sec">
-        <h2>この土地の記憶 <span class="cnt">半径${fmtDist(radius)}・伝承碑${stones.length}基</span>${SRC('国土地理院 自然災害伝承碑')}</h2>
+      <div class="verdict" data-lv="${vLv}">
+        <p class="v-h">${head}</p>
+        <p class="v-s">${sub}</p>
+      </div>
+
+      <div class="tiles">
+        ${tiles.map((t) => `<a class="tile" href="#${t.to}" data-to="${t.to}" data-lv="${t.lv}">
+          <span class="t-k">${ic(t.ic)}${t.k}</span>
+          <span class="t-v${t.long ? ' long' : ''}">${t.v}</span>
+          <span class="t-n">${t.n}</span>
+          ${t.b ? `<span class="t-b">${t.b}</span>` : ''}
+        </a>`).join('')}
+      </div>
+
+      <nav class="knav" aria-label="カルテの項目">
+        <a href="#s-kioku" data-to="s-kioku">記憶</a><a href="#s-naritachi" data-to="s-naritachi">成り立ち</a><a href="#s-ima" data-to="s-ima">いまの想定</a><a href="#s-hinan" data-to="s-hinan">避難先</a><a href="#s-check" data-to="s-check">確かめること</a>
+      </nav>
+
+      <section class="sec" id="s-kioku">
+        <div class="sec-h"><h3>${ic('past')}この土地の記憶</h3>
+          <div class="seg" role="group" aria-label="碑を探す範囲">${[2000, 5000, 10000].map((r) => `<button type="button" data-r="${r}" aria-pressed="${r === radius}">${fmtDist(r)}</button>`).join('')}</div>
+        </div>
         ${stones.length ? `
-          <div class="gapbox">
-            <div class="gap-n"><span>最後の記録から</span><b>${lastEv ? NOW - lastEv.y : '—'}</b><span>年</span></div>
-            <p>${lastEv ? `この近くの碑が伝える最後の災害は、<strong>${lastEv.y}年（${wareki(lastEv.y)}）の「${esc(lastEv.name)}」</strong>です。` : '碑が伝える災害の年が分かりません。'}
-            ${gap && gap.gap >= 20 ? `記録と記録のあいだは、最も長くて<strong>${gap.gap}年</strong>あいていました（${gap.a.y}年→${gap.b.y}年）。` : ''}
-            ${lastEv && NOW - lastEv.y >= 50 ? '50年をこえると、そのときのことを覚えている人はわずかになります。碑は、その空白を埋めるために建てられています。' : ''}</p>
-          </div>
+          ${insight}
           ${timeline(dated, gap)}
-          <ul class="list" id="lore-list">${stones.map((s, i) => loreItem(s, i)).join('')}</ul>
-          ${stones.length > 4 ? `<button type="button" class="more" id="lore-more">ほかの碑も見る（あと${stones.length - 4}基）</button>` : ''}`
-          : `<p class="lead">${state.lore ? `この範囲に自然災害伝承碑はありません。${nearest ? `いちばん近い碑は ${fmtDist(nearest.d)} 先の「${esc(nearest.n)}」（${esc(nearest.evs.map((e) => e.name + (e.y ? `・${e.y}年` : '')).join('、'))}）です。` : ''}碑がないことは、災害がなかったことを意味しません。記録が残っていない、または碑が登録されていないだけのこともあります。` : '伝承碑のデータを読み込めませんでした。'}</p>`}
+          <div class="stones" id="lore-list">${stones.slice(0, 12).map((s, i) => stoneCard(s, i)).join('')}</div>
+          <p class="fine">半径${fmtDist(radius)}の伝承碑 ${stones.length}基${stones.length > 12 ? `（近い12基を表示）` : ''}。カードを押すと碑文を読めます。${SRC('国土地理院 自然災害伝承碑')}</p>`
+          : `<p class="empty-note">${state.lore ? `半径${fmtDist(radius)}に伝承碑はありません${nearest ? `（いちばん近い碑は ${fmtDist(nearest.d)} 先の「${esc(nearest.n)}」）` : ''}。碑がないことは、災害がなかったことを意味しません。` : '伝承碑のデータを読み込めませんでした。'}</p>`}
       </section>
 
-      <section class="sec">
-        <h2>土地の成り立ち ${SRC('国土地理院 地形分類')}</h2>
-        ${nat || art ? [nat, art].filter(Boolean).map((x) => `<div class="lf"><div class="lf-name">${esc(x.name)}</div>
-          <p><span class="lf-k">成り立ち</span>${esc(x.origin)}</p><p><span class="lf-k">この地形の災害リスク</span>${esc(x.risk)}</p></div>`).join('')
-          : `<p class="lead">${lf.err ? '地形分類を読み込めませんでした。' : 'この地点には詳しい地形分類（主な平野部で整備）がありません。'}</p>`}
-        ${lf.swale ? '<p class="sub-note"><strong>明治期の地図では、この場所は低湿地（田・湿地・水部など）でした。</strong>液状化と関係が深いとされる土地です。</p>' : ''}
-        <p class="sub-note">地形分類の説明は、その地形の一般的なリスクです。この地点だけのリスクを示すものではありません。</p>
-        <h3 class="h3">昔の写真と今の写真 <span class="cnt">地点は中央の＋</span></h3>
-        <div class="minis">
-          <figure>${mini('ort_USA10', 'png', here.la, here.lo)}<figcaption>1945〜50年ごろ</figcaption></figure>
-          <figure>${mini('ort_old10', 'png', here.la, here.lo)}<figcaption>1961〜69年ごろ</figcaption></figure>
-          <figure>${mini('seamlessphoto', 'jpg', here.la, here.lo)}<figcaption>最新</figcaption></figure>
+      <section class="sec" id="s-naritachi">
+        <div class="sec-h"><h3>${ic('land')}土地の成り立ち</h3></div>
+        ${land ? `<div class="lf2">
+            <div class="lf2-t"><span class="lf2-name">${esc(nrm(land.name))}</span><span class="lf2-what">${esc(lfs[0])}</span></div>
+            ${base0 ? `<div class="lf2-base">もとは <b>${esc(nrm(base0.name))}</b>（${esc(lfShort(base0)[0])}）</div>` : ''}
+            ${tags.length || lf.swale ? `<div class="tags">${tags.map((t) => `<span class="tag" data-t="${t}">${t}</span>`).join('')}${lf.swale ? '<span class="tag" data-t="湿地">明治期は低湿地</span>' : ''}</div>` : ''}
+          </div>`
+          : `<p class="empty-note">${lf.err ? '地形分類を読み込めませんでした。' : 'この地点には詳しい地形分類（主な平野部で整備）がありません。'}${lf.swale ? '明治期の地図では低湿地でした。' : ''}</p>`}
+        ${baSlider(here.la, here.lo)}
+        ${land ? `<details class="more-d"><summary>国土地理院の説明を読む</summary>
+          ${[lf.art, lf.nat].filter(Boolean).map((x) => `<p><b>${esc(nrm(x.name))}</b>　${esc(x.origin)}${esc(x.risk)}</p>`).join('')}
+          <p class="fine">地形ごとの一般的な説明で、この地点だけのリスクを示すものではありません。</p></details>` : ''}
+        <p class="fine">${SRC('国土地理院 地形分類・空中写真')}</p>
+      </section>
+
+      <section class="sec" id="s-ima">
+        <div class="sec-h"><h3>${ic('water')}いまの想定</h3></div>
+        <div class="hz">
+          ${houseSvg(deep && deep.h, haz.sed.length)}
+          <div class="hz-main">${deep ? `
+            <div class="hz-k">${deep.t}の浸水（最大）</div>
+            <div class="hz-v">${deep.h.max == null ? 'あり' : esc(deep.h.label)}</div>
+            <div class="hz-w">${depthWord(deep.h)}</div>` : haz.sed.length ? `
+            <div class="hz-k">裏山・沢からの土砂</div>
+            <div class="hz-v sed" data-lv="${sedSp ? 3 : 2}">${sedSp ? '特別警戒区域' : '警戒区域'}</div>
+            <div class="hz-w">${haz.sed.map((x) => x.name).join('・')}のおそれ。浸水の想定はなし</div>` : `
+            <div class="hz-k">浸水・土砂の想定</div>
+            <div class="hz-v">なし</div>
+            <div class="hz-w">${haz.err ? '一部を判定できませんでした' : '洪水・津波・高潮・土砂の想定区域の外'}</div>`}
+          </div>
         </div>
-        <p class="sub-note">田や川・池だった場所に家が建っていないか、見比べてください。撮影の年は場所によって違い、写真のない地域もあります。${SRC('国土地理院 空中写真')}</p>
-      </section>
-
-      <section class="sec">
-        <h2>いまの想定と距離 ${SRC('重ねるハザードマップ')}</h2>
-        <div class="findings">
-          ${F.map((f) => `<div class="find" data-lv="${f.lv}"><span class="stripe"></span><div><h3>${esc(f.t)}</h3><div class="v">${esc(f.v)}</div><div class="n">${esc(f.n)}</div></div></div>`).join('')}
-        </div>
-      </section>
-
-      <section class="sec">
-        <h2>避難先の候補 <span class="cnt">${shKindName}に対応した指定緊急避難場所</span>${SRC('国土地理院')}</h2>
-        <p class="lead">市区町村が災害の種類ごとに指定している避難場所です。開設の状況は市区町村の発表で確かめてください。</p>
-        ${state.shelBy.length > 1 ? `<ul class="sh-by">${state.shelBy.map(({ k, list }) => `<li><b>${SH_KIND[k]}に対応</b>：${list[0] && list[0].d <= 5000 ? `${esc(list[0].n)}（${fmtDist(list[0].d)}・徒歩約${Math.max(1, Math.round(list[0].d / WALK))}分）` : '5km以内にありません'}</li>`).join('')}</ul>` : ''}
-        ${!sh0 || sh0.d > 3000 ? `<p class="sub-note warn">3km以内に、${shKindName}に対応した避難場所がありません。浸水が深い低地などでは、市区町村が「広域避難」（浸水しない地域へ早めに移る）や、近くの頑丈な建物の上の階への避難を案内していることがあります。${esc(muniName)}のハザードマップで確かめてください。</p>` : ''}
-        ${shList.length ? `<ul class="list">${shList.slice(0, 3).map((s) => `<li class="item plain"><div class="badge">${fmtDist(s.d)}</div><div>
-          <div class="tt">${esc(s.n)}</div><div class="cm">${esc(s.a)}</div>
-          <div class="chips">${s.f.map((k) => `<span class="chip${k === state.shKind ? ' chip-on' : ''}">${SH_KIND[k]}</span>`).join('')}</div>
-          <div class="dist">徒歩約${Math.max(1, Math.round(s.d / WALK))}分（直線距離から）</div></div></li>`).join('')}</ul>`
-          : '<p class="lead">避難場所のデータを読み込めませんでした。</p>'}
-      </section>
-
-      <section class="sec">
-        <h2>住まいを決める前に確かめること <span class="cnt">内見・重要事項説明のときに</span></h2>
-        <ul class="todo">${checks.map((t, i) => `<li><input type="checkbox" id="chk-${i}"><label for="chk-${i}">${t}</label></li>`).join('')}</ul>
-      </section>
-
-      <section class="sec next-data">
-        <h2>不動産情報ライブラリとつなぐ <span class="cnt">次の段階（API利用登録のあと）</span></h2>
-        <p class="lead">国土交通省「不動産情報ライブラリ」のAPIで、次の情報を同じカルテに入れます。国土調査の<b>災害履歴</b>（公的な記録）と伝承碑（地域の記憶）を、<b>取引価格・地価の推移</b>と同じ年表に並べ、「災害のあと価格はどう動き、記憶が薄れると戻るのか」まで見られるようにします。</p>
-        <ul class="plan">
-          <li><b>過去</b>：国土調査（災害履歴）XST001 … 浸水域・堤防決壊・がけ崩れ・土石流・液状化・津波浸水域を、年月日と資料名つきで</li>
-          <li><b>価格</b>：不動産価格（取引価格・成約価格）XIT001／XPT001、地価公示・地価調査 XPT002</li>
-          <li><b>地盤</b>：地形区分に基づく液状化の発生傾向図 XKT025、大規模盛土造成地マップ XKT020</li>
-          <li><b>いまの想定</b>：洪水 XKT026・高潮 XKT027・津波 XKT028・土砂 XKT029・内水 XKT032、災害危険区域 XKT016</li>
-          <li><b>暮らし</b>：小学校区 XKT004・医療機関 XKT010・将来推計人口250mメッシュ XKT013</li>
+        <ul class="hz-list">
+          ${hzRow('洪水', haz.flood ? haz.flood.label : '区域外', haz.flood ? haz.flood.lv : 0)}
+          ${hzRow('家屋倒壊（氾濫流）', haz.hanran ? '区域内' : '区域外', haz.hanran ? 3 : 0)}
+          ${hzRow('土砂災害', haz.sed.length ? `${sedSp ? '特別警戒区域' : '警戒区域'}` : '区域外', haz.sed.length ? (sedSp ? 3 : 2) : 0, haz.sed.map((s) => s.name).join('・'))}
+          ${hzRow('津波', haz.tsunami ? haz.tsunami.label : '想定なし', haz.tsunami ? Math.max(2, haz.tsunami.lv) : 0)}
+          ${hzRow('高潮', haz.takashio ? haz.takashio.label : '想定なし', haz.takashio ? haz.takashio.lv : 0)}
         </ul>
-        <a class="next-btn ghost" href="https://www.reinfolib.mlit.go.jp/" target="_blank" rel="noopener">不動産情報ライブラリで価格を見る</a>
+        ${haz.err ? '<p class="fine">一部のデータを読み込めませんでした。</p>' : ''}
+        <p class="fine">国・都道府県の想定（想定最大規模）を、地点で読み取ったもの。${SRC('重ねるハザードマップ')}</p>
       </section>
 
-      <p class="note">このカルテは公開データからの目安です。区域の正式な指定、避難所の開設、避難情報は、${esc(muniName)}のハザードマップと発表で確認してください。浸水・土砂・津波・高潮の判定は、国土地理院「重ねるハザードマップ」のタイルを地点で読み取ったものです。
-      <a href="https://disaportal.gsi.go.jp/maps/?ll=${here.la},${here.lo}&z=16&base=pale&vs=c1j0l0u0" target="_blank" rel="noopener">重ねるハザードマップで確かめる</a></p>`;
+      <section class="sec" id="s-hinan">
+        <div class="sec-h"><h3>${ic('flag')}避難先</h3></div>
+        <ul class="sh">${state.shelBy.map(({ k, list }) => {
+          const s = list[0];
+          const lv = !s || s.d > 3000 ? 3 : s.d > 2000 ? 2 : s.d > 1000 ? 1 : 0;
+          return `<li data-lv="${lv}"><span class="sh-k">${SH_KIND[k]}のとき</span>${s && s.d <= 5000
+            ? `<span class="sh-n">${esc(s.n)}</span><span class="sh-t"><b>徒歩${walk(s.d)}分</b><small>${fmtDist(s.d)}</small></span>`
+            : '<span class="sh-n none">5km以内にありません</span><span></span>'}</li>`;
+        }).join('')}</ul>
+        ${!sh0 || sh0.d > 3000 ? `<p class="warn">3km以内に、${shKindName}に対応した避難場所がありません。${esc(muniName)}の「広域避難」の案内を確かめてください。</p>` : ''}
+        <p class="fine">徒歩は直線距離から（分速80m）。開設の状況は${esc(muniName)}の発表で。${SRC('国土地理院 指定緊急避難場所')}</p>
+      </section>
 
-    $('#b-print').onclick = () => window.print();
-    $('#b-copy').onclick = async (e) => {
-      try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'コピーしました'; } catch { e.target.textContent = location.href; }
-    };
-    document.querySelectorAll('.radius button').forEach((b) => (b.onclick = () => { state.radius = +b.dataset.r; render(); }));
-    const more = $('#lore-more');
-    if (more) more.onclick = () => { document.querySelectorAll('#lore-list .item[hidden]').forEach((x) => (x.hidden = false)); more.remove(); };
-    document.querySelectorAll('.goto').forEach((b) => (b.onclick = () => {
-      const la = +b.dataset.la, lo = +b.dataset.lo;
-      map.flyTo([la, lo], 16, { duration: 0.8 });
-      if (isMobile()) $('.map-wrap').scrollIntoView({ behavior: 'smooth' });
-    }));
+      <section class="sec" id="s-check">
+        <div class="sec-h"><h3>${ic('check')}契約の前に確かめること</h3><span class="cnt" id="chk-cnt">0/${checks.length}</span></div>
+        <ul class="todo">${checks.map((c, i) => `<li><input type="checkbox" id="chk-${i}"><label for="chk-${i}"><b>${c.t}</b><span>${c.why}</span></label></li>`).join('')}</ul>
+      </section>
+
+      <section class="next">
+        <p class="next-h">次の段階　不動産情報ライブラリとつなぐ</p>
+        <div class="flow">
+          <span>災害履歴<small>XST001</small></span><span>取引価格・地価<small>XIT001・XPT002</small></span><span>液状化・盛土<small>XKT025・XKT020</small></span>
+          ${ic('next')}<b>同じ年表に</b>
+        </div>
+        <p class="fine">災害のあと価格はどう動き、記憶が薄れると戻るのか。そこまで1枚で見えるようにします。</p>
+      </section>
+
+      <p class="foot-note">公開データからの目安です。正式な区域と避難情報は、${esc(muniName)}のハザードマップと発表で確かめてください。
+        <a href="https://disaportal.gsi.go.jp/maps/?ll=${here.la},${here.lo}&z=16&base=pale&vs=c1j0l0u0" target="_blank" rel="noopener">重ねるハザードマップで見る</a></p>`;
+
+    const R = $('#result');
+    R.classList.remove('result-in');
+    void R.offsetWidth;
+    R.classList.add('result-in');
+    bindResult(stones);
   }
 
-  function loreItem(s, i) {
+  function bindResult(stones) {
+    $('#b-print').onclick = () => window.print();
+    $('#b-share').onclick = async (e) => {
+      const b = e.currentTarget;
+      try {
+        if (navigator.share && isMobile()) await navigator.share({ title: `土地の記憶カルテ｜${state.place}`, url: location.href });
+        else { await navigator.clipboard.writeText(location.href); b.querySelector('span').textContent = 'コピーしました'; }
+      } catch { /* 共有を閉じたとき */ }
+    };
+    document.querySelectorAll('.seg [data-r]').forEach((b) => (b.onclick = () => { state.radius = +b.dataset.r; render(); $('#s-kioku').scrollIntoView({ block: 'start' }); }));
+    document.querySelectorAll('[data-to]').forEach((a) => (a.onclick = (e) => {
+      e.preventDefault();
+      document.getElementById(a.dataset.to).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    document.querySelectorAll('.sc').forEach((b) => (b.onclick = () => openStone(stones[+b.dataset.i])));
+    // 昔と今の写真
+    const ba = $('.ba');
+    if (ba) {
+      const rg = ba.querySelector('input');
+      rg.oninput = () => ba.style.setProperty('--p', `${rg.value}%`);
+      document.querySelectorAll('.era button').forEach((b) => (b.onclick = () => {
+        document.querySelectorAll('.era button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        ba.querySelectorAll('.ba-layer.old').forEach((l) => { l.hidden = l.dataset.era !== b.dataset.era; });
+        ba.querySelector('.ba-tag.l').textContent = b.textContent;
+      }));
+    }
+    const cnt = $('#chk-cnt');
+    const boxes = [...document.querySelectorAll('.todo input')];
+    boxes.forEach((x) => (x.onchange = () => { cnt.textContent = `${boxes.filter((y) => y.checked).length}/${boxes.length}`; }));
+  }
+
+  function hzRow(name, v, lv, note = '') {
+    return `<li data-lv="${lv}"><span>${name}${note ? `<small>${esc(note)}</small>` : ''}</span><b>${esc(v)}</b></li>`;
+  }
+
+  // ---------- 碑のカード ----------
+  function stoneCard(s, i) {
     const ys = s.evs.filter((e) => e.y);
     const top = ys.length ? ys[ys.length - 1].y : s.ly;
-    const txt = s.info;
-    return `<li class="item lore"${i >= 4 ? ' hidden' : ''}><div class="yr" style="color:${KIND_COLOR[s.kind] || KIND_COLOR.その他}">${top || '—'}<small>${esc(wareki(top))}</small></div><div>
-      <div class="tt">${esc(s.n)}</div>
-      <div class="chips"><span class="chip kind" style="--k:${KIND_COLOR[s.kind] || KIND_COLOR.その他}">${esc(s.kinds || s.kind)}</span>
-        ${s.evs.map((e) => `<span class="chip">${esc(e.name)}${e.y ? `・${e.y}年` : ''}</span>`).join('')}</div>
-      <div class="lore-body">${s.img ? `<a class="lore-img" href="${esc(s.img)}" target="_blank" rel="noopener"><img src="${esc(s.img)}" alt="${esc(s.n)}の写真" loading="lazy"></a>` : ''}
-        <div class="cm">${txt.length > 150 ? `<details><summary>${esc(txt.slice(0, 150))}…</summary>${esc(txt.slice(150)).replace(/\n/g, '<br>')}</details>` : esc(txt).replace(/\n/g, '<br>')}</div></div>
-      <div class="dist">${fmtDist(s.d)}・${esc(s.a)}${s.ly ? `・${s.ly}年建立` : ''}
-        <button type="button" class="goto" data-la="${s.la}" data-lo="${s.lo}">地図で見る</button></div></div></li>`;
+    const c = KIND_COLOR[s.kind] || KIND_COLOR.その他;
+    return `<button type="button" class="sc" data-i="${i}" style="--k:${c}" aria-label="${esc(s.n)}の碑文を読む">
+      <span class="sc-img">${s.img ? `<img src="${esc(s.img)}" alt=""${i < 4 ? '' : ' loading="lazy"'}>` : '<span class="sc-ph">碑</span>'}<span class="sc-kind">${esc(s.kind)}</span></span>
+      <span class="sc-yr">${top ? `${top}<small>${esc(wareki(top))}</small>` : '年不明'}</span>
+      <span class="sc-n">${esc(s.n)}</span>
+      <span class="sc-d">${fmtDist(s.d)}</span>
+    </button>`;
+  }
+  function openStone(s) {
+    const d = $('#dlg');
+    if (!d || !s) return;
+    d.innerHTML = `<div class="dlg-in">
+      ${s.img ? `<img class="dlg-img" src="${esc(s.img)}" alt="${esc(s.n)}の写真">` : ''}
+      <div class="dlg-body">
+        <p class="dlg-k" style="--k:${KIND_COLOR[s.kind] || KIND_COLOR.その他}">${esc(s.kinds || s.kind)}</p>
+        <h3>${esc(s.n)}</h3>
+        <div class="chips">${s.evs.map((e) => `<span class="chip">${esc(e.name)}${e.y ? `・${e.y}年` : ''}</span>`).join('')}</div>
+        <p class="dlg-txt">${esc(s.info).replace(/\n/g, '<br>')}</p>
+        <p class="fine">${fmtDist(s.d)}・${esc(s.a)}${s.ly ? `・${s.ly}年建立` : ''}</p>
+        <div class="dlg-act"><button type="button" class="btn" id="dlg-map">地図で見る</button><button type="button" class="btn ghost" id="dlg-close">閉じる</button></div>
+      </div></div>`;
+    d.showModal();
+    $('#dlg-close').onclick = () => d.close();
+    $('#dlg-map').onclick = () => {
+      d.close();
+      map.flyTo([s.la, s.lo], 16, { duration: 0.8 });
+      if (isMobile()) $('.map-wrap').scrollIntoView({ behavior: 'smooth' });
+    };
   }
 
-  // ---------- 年表 ----------
+  // ---------- 年表（HTMLで描き、文字の大きさを保つ） ----------
   function timeline(dated, gap) {
     if (!dated.length) return '';
     const minY = Math.min(...dated.map((e) => e.y));
-    const y0 = Math.min(1900, Math.floor(minY / 50) * 50), y1 = NOW;
-    const W = 380, X0 = 22, X1 = W - 22;
-    const x = (y) => X0 + ((y - y0) / (y1 - y0)) * (X1 - X0);
-    const step = y1 - y0 > 200 ? 100 : 50;
+    const y0 = Math.min(1900, Math.floor((minY - 10) / 50) * 50), y1 = NOW + 3;
+    const p = (y) => ((y - y0) / (y1 - y0)) * 100;
+    const step = y1 - y0 > 260 ? 100 : 50;
     const ticks = [];
-    for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) ticks.push(y);
-    const dots = dated.map((e) => `<g><title>${e.y}年 ${esc(e.name)}（碑${e.stones.length}基）</title><circle cx="${x(e.y).toFixed(1)}" cy="34" r="${Math.min(10, 4 + Math.sqrt(e.stones.length) * 2).toFixed(1)}" fill="${KIND_COLOR[e.kind] || KIND_COLOR.その他}" class="tl-dot2"/></g>`).join('');
-    const gp = gap && gap.gap >= 20 ? `<line x1="${x(gap.a.y)}" x2="${x(gap.b.y)}" y1="58" y2="58" class="tl-gap"/><text x="${(x(gap.a.y) + x(gap.b.y)) / 2}" y="72" class="tl-gaptext" text-anchor="middle">${gap.gap}年の空白</text>` : '';
-    const last = dated[dated.length - 1];
-    const sinceLine = NOW - last.y >= 10 ? `<line x1="${x(last.y)}" x2="${x(y1)}" y1="46" y2="46" class="tl-since"/><text x="${(x(last.y) + x(y1)) / 2}" y="20" class="tl-sincetext" text-anchor="middle">いまの空白 ${NOW - last.y}年</text>` : '';
-    return `<figure class="timeline" aria-label="碑が伝える災害の年表"><svg viewBox="0 0 ${W} 100" role="img">
-      <line x1="${X0}" x2="${X1}" y1="34" y2="34" class="tl-axis"/>
-      ${ticks.map((t) => `<line x1="${x(t)}" x2="${x(t)}" y1="30" y2="38" class="tl-axis"/><text x="${x(t)}" y="96" text-anchor="middle" class="tl-tick">${t}</text>`).join('')}
-      <line x1="${x(y1)}" x2="${x(y1)}" y1="14" y2="44" class="tl-now"/><text x="${x(y1)}" y="10" text-anchor="end" class="tl-tick">今</text>
-      ${gp}${sinceLine}${dots}
-    </svg><figcaption>●は碑が伝える災害（色は種類、大きさは碑の数）。</figcaption></figure>`;
+    for (let y = Math.ceil(y0 / step) * step; y <= NOW; y += step) if ((NOW - y) / (y1 - y0) > 0.11) ticks.push(y);
+    const last = dated[dated.length - 1], first = dated[0], since = NOW - last.y;
+    const band = (a, b, cls, txt) => `<div class="tl-band ${cls}" style="left:${p(a).toFixed(2)}%;width:${Math.max(0.6, p(b) - p(a)).toFixed(2)}%"><span>${txt}</span></div>`;
+    const lab = (e, al) => `<span class="tl-lab ${al}" style="left:${p(e.y).toFixed(2)}%"><b>${e.y}</b>${esc(e.name.length > 10 ? `${e.name.slice(0, 10)}…` : e.name)}</span>`;
+    const al = (e) => (p(e.y) < 18 ? 'al-l' : p(e.y) > 82 ? 'al-r' : '');
+    return `<div class="tl" role="img" aria-label="碑が伝える災害の年表：${first.y}年から${last.y}年まで${dated.length}件${gap && gap.gap >= 30 ? `、最も長い空白は${gap.gap}年` : ''}">
+      <div class="tl-labs">${lab(first, al(first))}${last !== first ? lab(last, al(last)) : ''}</div>
+      <div class="tl-track">
+        ${gap && gap.gap >= 30 ? band(gap.a.y, gap.b.y, 'gap', `${gap.gap}年 記録なし`) : ''}
+        ${since >= 10 ? band(last.y, NOW, 'since', `いま ${since}年`) : ''}
+        ${dated.map((e) => `<i class="tl-dot" style="left:${p(e.y).toFixed(2)}%;--c:${KIND_COLOR[e.kind] || KIND_COLOR.その他};--s:${Math.min(20, 10 + e.stones.length * 2)}px" title="${e.y}年 ${esc(e.name)}（碑${e.stones.length}基）"></i>`).join('')}
+        <span class="tl-now" style="left:${p(NOW).toFixed(2)}%"></span>
+      </div>
+      <div class="tl-ticks">${ticks.map((t) => `<span style="left:${p(t).toFixed(2)}%">${t}</span>`).join('')}<span class="now" style="left:${p(NOW).toFixed(2)}%">今</span></div>
+    </div>
+    <div class="kinds">${[...new Set(dated.map((e) => e.kind))].map((k) => `<span><i style="background:${KIND_COLOR[k] || KIND_COLOR.その他}"></i>${esc(k)}</span>`).join('')}<span class="muted">●の大きさ＝碑の数</span></div>`;
   }
 
-  // ---------- 昔と今の写真（地点のまわりをタイルで切り出す） ----------
-  function mini(layer, ext, la, lo, z = 16, S = 180) {
+  // ---------- 昔と今の写真（境目を動かして見比べる） ----------
+  function mosaic(layer, ext, la, lo, z, W, H) {
     const t = tileXY(la, lo, z);
-    const cx = t.xf * 256, cy = t.yf * 256, left = cx - S / 2, top = cy - S / 2;
+    const left = t.xf * 256 - W / 2, top = t.yf * 256 - H / 2;
     let h = '';
-    for (let x = Math.floor(left / 256); x <= Math.floor((left + S) / 256); x++) {
-      for (let y = Math.floor(top / 256); y <= Math.floor((top + S) / 256); y++) {
-        h += `<img src="${CJ}${layer}/${z}/${x}/${y}.${ext}" style="left:${(x * 256 - left).toFixed(0)}px;top:${(y * 256 - top).toFixed(0)}px" alt="" onerror="this.style.visibility='hidden'">`;
+    for (let x = Math.floor(left / 256); x <= Math.floor((left + W) / 256); x++) {
+      for (let y = Math.floor(top / 256); y <= Math.floor((top + H) / 256); y++) {
+        h += `<img src="${CJ}${layer}/${z}/${x}/${y}.${ext}" alt="" style="left:${(((x * 256 - left) / W) * 100).toFixed(3)}%;top:${(((y * 256 - top) / H) * 100).toFixed(3)}%;width:${((256 / W) * 100).toFixed(3)}%;height:${((256 / H) * 100).toFixed(3)}%" onerror="this.style.visibility='hidden'">`;
       }
     }
-    return `<div class="mini" style="width:${S}px;height:${S}px">${h}<span class="mini-pin" aria-hidden="true"></span></div>`;
+    return h;
+  }
+  function baSlider(la, lo) {
+    const z = 17, W = 600, H = 400;
+    return `<div class="ba" style="--p:50%">
+      <div class="ba-layer new">${mosaic('seamlessphoto', 'jpg', la, lo, z, W, H)}</div>
+      <div class="ba-layer old" data-era="old10">${mosaic('ort_old10', 'png', la, lo, z, W, H)}</div>
+      <div class="ba-layer old" data-era="usa" hidden>${mosaic('ort_USA10', 'png', la, lo, z, W, H)}</div>
+      <span class="ba-pin" aria-hidden="true"></span>
+      <span class="ba-tag l">1961〜69年</span><span class="ba-tag r">いま</span>
+      <span class="ba-handle" aria-hidden="true"></span>
+      <input type="range" min="0" max="100" value="50" aria-label="昔と今の写真の境目">
+    </div>
+    <div class="era-row"><span class="fine">境目を左右に動かして見比べる。＋が地点</span>
+      <div class="seg era" role="group" aria-label="昔の写真の年代"><button type="button" data-era="old10" aria-pressed="true">1961〜69年</button><button type="button" data-era="usa" aria-pressed="false">1945〜50年</button></div>
+    </div>`;
   }
 
-  // ---------- 所見のまとめ（平易な文章） ----------
-  function buildSummary({ stones, events, dated, lastEv, gap, nearest }) {
-    const { haz, lf, radius } = state;
-    const s = [];
-    const land = (lf.art && lf.art.name) || (lf.nat && lf.nat.name);
-    if (land) s.push(`この土地は「<strong>${esc(land)}</strong>」です。国土地理院の説明では「${esc((lf.art || lf.nat).risk.split('。')[0])}」とされる地形です。`);
-    if (lf.swale) s.push('明治期の地図では低湿地でした。');
-    const r = [];
-    if (haz.flood) r.push(`川があふれると<strong>最大${haz.flood.label}</strong>浸水`);
-    if (haz.hanran) r.push('堤防が切れたときに<strong>家が流されるおそれのある区域</strong>');
-    if (haz.sed.length) r.push(`<strong>土砂災害${haz.sed.some((x) => x.special) ? '特別' : ''}警戒区域</strong>（${haz.sed.map((x) => x.name).join('・')}）`);
-    if (haz.tsunami) r.push(`津波で<strong>最大${haz.tsunami.label}</strong>浸水`);
-    if (haz.takashio) r.push(`高潮で<strong>最大${haz.takashio.label}</strong>浸水`);
-    if (r.length) s.push(`いまの想定では、${r.join('、')}の場所です。`);
-    else if (!haz.err) s.push('洪水・土砂・津波・高潮の想定区域には入っていません。');
-    if (dated.length >= 2) {
-      s.push(`半径${fmtDist(radius)}の伝承碑${stones.length}基は、${dated[0].y}年の「${esc(dated[0].name)}」から${lastEv.y}年の「${esc(lastEv.name)}」まで、<strong>${events.length}つの災害</strong>を伝えています。`);
-      if (gap && gap.gap >= 50) s.push(`${gap.a.y}年から${gap.b.y}年までの<strong>${gap.gap}年間</strong>は記録がなく、その空白のあとに「${esc(gap.b.name)}」が起きています。`);
-      s.push(`最後の記録から<strong>${NOW - lastEv.y}年</strong>がたちました。`);
-    } else if (dated.length === 1) {
-      s.push(`半径${fmtDist(radius)}の伝承碑は、${lastEv.y}年の「${esc(lastEv.name)}」を伝えています（${NOW - lastEv.y}年前）。`);
-    } else if (state.lore && !stones.length) {
-      s.push(`半径${fmtDist(radius)}に伝承碑はありません${nearest ? `（いちばん近い碑は${fmtDist(nearest.d)}先）` : ''}。碑がないことは、災害がなかったことを意味しません。`);
+  // ---------- 浸水の深さを、家と人の絵で ----------
+  function houseSvg(h, sed) {
+    const G = 120, k = 8.6;
+    const y = (m) => (G - m * k).toFixed(1);
+    let water = '';
+    if (h) {
+      const lo = h.max == null ? 0.8 : h.min, hi = h.max == null ? 0.8 : Math.min(h.max, 14);
+      water = `<rect x="0" y="${y(hi)}" width="132" height="${(Math.min(hi, 14) * k).toFixed(1)}" class="w-band"/>
+        <rect x="0" y="${y(lo)}" width="132" height="${(lo * k).toFixed(1)}" class="w-solid"/>
+        <line x1="0" x2="132" y1="${y(hi)}" y2="${y(hi)}" class="w-top"/>`;
     }
-    const high = haz.sed.length || haz.hanran || haz.tsunami || (haz.flood && haz.flood.lv >= 2) || (haz.takashio && haz.takashio.lv >= 2);
-    s.push(high ? '住まいに選ぶなら、<strong>建物の高さと避難の段取り</strong>まで決めてから契約しましょう。' : '下の「確かめること」を、不動産会社と一緒に確認しましょう。');
-    return s.join('');
+    return `<svg class="house" viewBox="0 0 132 124" role="img" aria-label="${h ? `浸水の深さ ${esc(h.label)} の目安` : sed ? '裏の斜面から土砂が来るおそれ' : '浸水の想定なし'}">
+      ${sed ? `<path d="M132 ${G}V18C120 22 112 40 104 60C100 72 100 ${G - 20} 100 ${G}Z" class="h-slope"/><path d="M118 40l-6 10m2 8-7 9" class="h-slide"/>` : ''}
+      <path d="M38 ${y(6.4)}V${G}h58V${y(6.4)}" class="h-body"/>
+      <path d="M33 ${y(6.4)}L67 ${y(9)}L101 ${y(6.4)}" class="h-roof"/>
+      <line x1="38" x2="96" y1="${y(3.3)}" y2="${y(3.3)}" class="h-floor"/>
+      <rect x="45" y="${y(5.5)}" width="14" height="11" rx="1" class="h-win"/><rect x="75" y="${y(5.5)}" width="14" height="11" rx="1" class="h-win"/>
+      <rect x="45" y="${y(2.4)}" width="14" height="11" rx="1" class="h-win"/><rect x="74" y="${y(2.2)}" width="13" height="${(2.2 * k).toFixed(1)}" rx="1" class="h-win"/>
+      <circle cx="17" cy="${y(1.52)}" r="2.6" class="h-man"/><path d="M17 ${y(1.3)}V${y(0.75)}M17 ${y(0.75)}l-3 ${(0.75 * k).toFixed(1)}M17 ${y(0.75)}l3 ${(0.75 * k).toFixed(1)}M12.5 ${y(1.1)}h9" class="h-man-l"/>
+      ${water}
+      ${h ? `<path d="M38 ${y(6.4)}V${G}h58V${y(6.4)}M33 ${y(6.4)}L67 ${y(9)}L101 ${y(6.4)}" class="h-ghost"/>` : ''}
+      <line x1="0" x2="132" y1="${G}" y2="${G}" class="h-ground"/>
+    </svg>`;
   }
 
+  // ---------- 確かめること（短い一言＋理由） ----------
   function buildChecks({ stones, lastEv, sh0 }) {
     const { haz, lf } = state;
     const t = [];
-    t.push('重要事項説明で、水害ハザードマップ（洪水・内水・高潮）上の位置の説明を受ける（2020年8月から義務。ただし、決められた説明の項目に「その土地で過去に起きた災害」は入っていません）');
+    t.push({ t: '重要事項説明で、ハザードマップの説明を受ける', why: '2020年から義務。ただし「過去の災害」は説明の項目にありません' });
     if (haz.flood) {
       t.push(haz.flood.max == null || haz.flood.max > 3
-        ? '浸水想定が深い場所です。<strong>浸水しない高さに寝室がある間取りか</strong>、立ち退き避難を前提にできるかを確かめる'
-        : '床上浸水の想定です。1階の使い方と、<strong>火災保険の「水災」補償</strong>を付けるかを検討する');
+        ? { t: '寝室が浸水しない高さにあるか', why: `洪水で最大${esc(haz.flood.label)}の想定。早めの避難を前提に` }
+        : { t: '火災保険に「水災」の補償を付けるか', why: `洪水で最大${esc(haz.flood.label)}の想定（${haz.flood.max <= 0.5 ? '床下浸水ほど' : '床上浸水'}）` });
     }
-    if (haz.hanran) t.push('<strong>家屋倒壊等氾濫想定区域</strong>です。木造なら早めの立ち退き避難が前提。鉄筋コンクリートの上の階も比べる');
-    if (haz.sed.length) t.push('<strong>土砂災害警戒区域</strong>です（重要事項説明の対象）。斜面側の部屋の使い方と、雨のときの避難の早さを決めておく');
-    if (haz.tsunami) t.push('津波の浸水想定があります。<strong>高台か津波避難ビルまで歩いて何分か</strong>を、実際に歩いて確かめる');
-    if (haz.takashio) t.push('高潮の浸水想定があります。台風の前に、どこへ移るか（広域避難を含む）を決めておく');
-    const land = [lf.nat, lf.art].filter(Boolean).map((x) => x.name).join('・');
-    if (/旧河道|後背低地|旧水部|干拓地|盛土地|落堀/.test(land) || lf.swale) {
-      t.push(`地盤が軟らかいおそれ（${esc(land || '明治期の低湿地')}）。<strong>地盤調査・地盤改良の記録</strong>と基礎のつくりを、売主・施工会社に確かめる`);
+    if (haz.hanran) t.push({ t: '木造なら、早めの立ち退き避難を前提に', why: '家屋倒壊等氾濫想定区域（家が流されるおそれ）' });
+    if (haz.sed.length) t.push({ t: '斜面側の部屋の使い方を決めておく', why: '土砂災害警戒区域（重要事項説明の対象）' });
+    if (haz.tsunami) t.push({ t: '高台まで実際に歩いて、何分かを測る', why: `津波で最大${esc(haz.tsunami.label)}の想定` });
+    if (haz.takashio) t.push({ t: '台風の前に、どこへ移るかを決めておく', why: `高潮で最大${esc(haz.takashio.label)}の想定（広域避難を含む）` });
+    const lands = [lf.art, lf.nat].filter(Boolean).map((x) => nrm(x.name));
+    if (lands.some((n) => /旧河道|後背低地|旧水部|干拓地|盛土地|落堀|低地/.test(n)) || lf.swale) {
+      t.push({ t: '地盤調査と、基礎のつくりの記録を見せてもらう', why: `地盤が軟らかいおそれ（${esc(lands.join('・') || '明治期は低湿地')}）` });
     }
-    if (/盛土地/.test(land)) t.push('盛土の土地です。いつ造成されたかと、自治体の<strong>大規模盛土造成地マップ</strong>を確かめる');
-    if (/山麓堆積|扇状地|地すべり|崖/.test(land)) t.push('山からの土砂や水が来やすい地形です。裏山・沢の様子を、内見のときに自分の目で見る');
+    if (lands.some((n) => /山麓堆積|扇状地|地すべり|崖/.test(n))) t.push({ t: '内見で、裏山や沢の様子を自分の目で見る', why: `山からの土砂や水が来やすい地形（${esc(lands.join('・'))}）` });
     if (stones.length) {
       const s0 = stones[0];
-      t.push(`いちばん近い碑「${esc(s0.n)}」（${fmtDist(s0.d)}）を訪ねて、碑文を読む。${lastEv && NOW - lastEv.y <= 60
-        ? `地元の人や管理会社に、${lastEv.y}年のとき、この辺りがどうだったかを聞いてみる`
-        : '当時を知る人はもう少ないので、市区町村の郷土資料館や図書館で当時の記録を見てみる'}`);
+      t.push(lastEv && NOW - lastEv.y <= 60
+        ? { t: `近くの碑「${esc(s0.n)}」を訪ね、地元の人に話を聞く`, why: `${fmtDist(s0.d)}先。${lastEv.y}年のとき、この辺りはどうだったか` }
+        : { t: `近くの碑「${esc(s0.n)}」を訪ね、碑文を読む`, why: `${fmtDist(s0.d)}先。当時を知る人は少ないので、郷土資料館の記録も` });
     } else {
-      t.push('近くに碑がなくても、地元の人や管理会社に「過去に水が出たことはあるか」を聞いてみる');
+      t.push({ t: '地元の人に「水が出たことはあるか」を聞く', why: '碑がなくても、記録が残っていないだけのことがあります' });
     }
-    if (sh0) t.push(`避難先の候補「${esc(sh0.n)}」まで実際に歩いて、かかる時間と危ない場所を確かめる`);
-    t.push('<a href="https://www.reinfolib.mlit.go.jp/" target="_blank" rel="noopener">不動産情報ライブラリ</a>で、周辺の取引価格・地価と液状化の傾向を見る');
-    return t;
+    if (sh0) t.push({ t: `避難先まで、実際に歩いてみる`, why: `${esc(sh0.n)}・徒歩約${walk(sh0.d)}分` });
+    return t.slice(0, 7);
   }
 
   // ---------- 入力 ----------

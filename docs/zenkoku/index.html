@@ -11,8 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="../style.css?v=20261205a">
-<link rel="stylesheet" href="zenkoku.css?v=20261205a">
+<link rel="stylesheet" href="app.css?v=20261206a">
 </head>
 <body>
 <header class="bar">
@@ -21,7 +20,7 @@
       <span class="brand-mark" aria-hidden="true">記</span>
       <div>
         <h1>土地の記憶カルテ</h1>
-        <p class="sub">全国版｜住まいを決める前に、その土地の過去を1枚に</p>
+        <p class="sub">住まいを決める前に、その土地の過去を1枚に</p>
       </div>
     </div>
     <form id="search" class="search" role="search">
@@ -50,27 +49,24 @@
   <section class="chart" id="chart" aria-live="polite">
     <div class="chart-empty" id="empty">
       <h2>どこのカルテを作りますか</h2>
-      <p>住所を入れるか、地図をタップしてください。その地点について、次のことを1枚にまとめます。</p>
-      <ol>
-        <li>近くの自然災害伝承碑が伝える、過去の災害と「記録の空白」</li>
-        <li>土地の成り立ち（地形分類・明治期の低湿地・昔の航空写真）</li>
-        <li>いまの想定（洪水・家屋倒壊・土砂・津波・高潮）</li>
-        <li>災害の種類に合った指定緊急避難場所</li>
-        <li>住まいを決める前に、不動産会社と確かめること</li>
-      </ol>
+      <p>住所を入れるか、地図をタップしてください。</p>
     </div>
     <div id="result" hidden></div>
   </section>
 </main>
 
+<dialog id="dlg" class="dlg" aria-label="伝承碑の碑文"></dialog>
+
 <footer class="foot">
   <div class="foot-in">
+    <details><summary>データの出典と、このカルテについて</summary>
     <p><strong>データ出典</strong>：国土地理院「自然災害伝承碑」「地形分類（自然地形・人工地形）」「明治期の低湿地」「治水地形分類図」「空中写真（1945〜50年、1961〜69年、最新）」「指定緊急避難場所データ」「地理院地図」「住所検索API」「逆ジオコーダ」／国土地理院「重ねるハザードマップ」タイル（洪水浸水想定区域〔想定最大規模〕・家屋倒壊等氾濫想定区域・土砂災害警戒区域・津波浸水想定・高潮浸水想定区域）。</p>
     <p>このカルテは公開データをもとにした目安です。区域の正式な指定や避難所の開設状況は、市区町村のハザードマップと発表をご確認ください。不動産情報ライブラリ（国土交通省）の価格・人口・液状化などのデータは、APIの利用登録後に組み込む予定です。イチBizアワード2026 不動産情報活用部門 応募用の試作版。</p>
+    </details>
   </div>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=20261205a"></script>
+<script src="app.js?v=20261206a"></script>
 </body>
 </html>
