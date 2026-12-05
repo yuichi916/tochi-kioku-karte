@@ -1,0 +1,60 @@
+/* 全国版の追加分（土台は ../style.css） */
+.gapbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; margin: 4px 0 8px;
+  border: 2px solid var(--lv1); border-radius: 8px; padding: 10px 12px; }
+.gapbox p { margin: 0; font-size: .88rem; line-height: 1.75; }
+.gapbox strong { color: var(--lv3); }
+.gap-n { display: grid; justify-items: center; line-height: 1.1; color: var(--lv1); min-width: 5.5em; }
+.gap-n span { font-size: .72rem; font-weight: 700; }
+.gap-n b { font-family: var(--f-display); font-weight: 900; font-size: 2.3rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { .gapbox { grid-template-columns: minmax(0, 1fr); } }
+
+.tl-dot2 { fill-opacity: .9; stroke: var(--paper); stroke-width: 1.5; }
+.tl-since { stroke: var(--lv3); stroke-width: 2; }
+.tl-sincetext { fill: var(--lv3); font-size: 12px; font-weight: 700; font-family: var(--f-body); }
+
+.item.lore .yr small { color: var(--muted); }
+.chip.kind { background: var(--k); color: #fff; font-weight: 700; }
+.lore-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; margin: 6px 0 2px; align-items: start; }
+.lore-body .cm { margin: 0; line-height: 1.65; }
+.lore-img img { width: 84px; height: 84px; object-fit: cover; border-radius: 4px; border: 1px solid var(--rule); display: block; }
+.lore-body details summary { cursor: pointer; list-style: none; }
+.lore-body details summary::after { content: ' 続きを読む'; color: var(--accent); }
+.lore-body details[open] summary::after { content: ''; }
+.lore-body details summary::-webkit-details-marker { display: none; }
+@media (max-width: 420px) { .lore-img img { width: 64px; height: 64px; } }
+
+.lf { border-left: 4px solid var(--lv1); padding: 4px 0 4px 12px; margin: 6px 0 10px; }
+.lf-name { font-family: var(--f-display); font-weight: 900; font-size: 1.15rem; }
+.lf p { margin: 2px 0; font-size: .86rem; line-height: 1.7; }
+.lf-k { display: inline-block; font-size: .72rem; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 5px; margin-right: 6px; }
+.h3 { font-size: .92rem; margin: 14px 0 6px; font-family: var(--f-display); }
+.h3 .cnt { font-family: var(--f-body); font-size: .76rem; color: var(--muted); font-weight: 400; }
+.minis { display: flex; flex-wrap: wrap; gap: 8px; }
+.minis figure { margin: 0; }
+.minis figcaption { font-size: .76rem; color: var(--muted); text-align: center; }
+.mini { position: relative; overflow: hidden; border-radius: 6px; border: 1px solid var(--rule); background: #d9dfe2; }
+.mini img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.mini-pin { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+.mini-pin::before, .mini-pin::after { content: ''; position: absolute; background: #ff2d55; box-shadow: 0 0 0 1px #fff; }
+.mini-pin::before { left: 10px; top: 0; width: 2px; height: 22px; }
+.mini-pin::after { top: 10px; left: 0; width: 22px; height: 2px; }
+
+.next-data { background: var(--chip-bg); border-radius: 8px; padding: 10px 14px 14px; }
+.next-data h2 { border-bottom-color: var(--rule); }
+.plan { margin: 0 0 10px; padding-left: 1.2em; font-size: .86rem; line-height: 1.7; }
+
+.lore-pop { font-size: 12px; line-height: 1.55; }
+.lore-pop img { width: 100%; max-height: 160px; object-fit: cover; border-radius: 4px; margin-bottom: 4px; }
+.lore-pop .lp-sub { color: #5b6b74; }
+.lore-pop .lp-txt { margin: 4px 0; }
+.todo a { color: var(--accent); }
+
+@media print {
+  .minis { gap: 6px; }
+  .next-data { break-inside: avoid; }
+  .gapbox, .lf, .item.lore { break-inside: avoid; }
+  .lore-body details summary::after { content: ''; }
+}
+.sh-by { margin: 0 0 8px; padding-left: 1.2em; font-size: .86rem; line-height: 1.7; }
+.sub-note.warn { border-left: 3px solid var(--lv1); padding-left: 10px; color: var(--ink); }
+.mini::before { content: 'この時期の写真なし'; position: absolute; inset: 0; display: grid; place-items: center; font-size: .72rem; color: #5b6b74; }

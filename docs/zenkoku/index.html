@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>土地の記憶カルテ 全国版｜住まいを決める前に、その土地の過去を1枚に</title>
+<meta name="description" content="住所を入れるだけで、その土地に残る自然災害伝承碑の記録、土地の成り立ち、昔の航空写真、いまの浸水・土砂・津波・高潮の想定を1枚のカルテにまとめます。住まい選びと重要事項説明の前に。">
+<meta property="og:title" content="土地の記憶カルテ 全国版">
+<meta property="og:description" content="この土地で何があったか、を1枚に。全国2,516基の自然災害伝承碑と、土地の成り立ち・昔の写真・ハザードを住まい選びの前に。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../style.css?v=20261205a">
+<link rel="stylesheet" href="zenkoku.css?v=20261205a">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">記</span>
+      <div>
+        <h1>土地の記憶カルテ</h1>
+        <p class="sub">全国版｜住まいを決める前に、その土地の過去を1枚に</p>
+      </div>
+    </div>
+    <form id="search" class="search" role="search">
+      <label for="q" class="vh">住所で探す</label>
+      <input id="q" type="search" placeholder="住所を入力（例：江東区東砂、長野市穂保）" autocomplete="street-address">
+      <button type="submit">探す</button>
+      <button type="button" id="locate" title="現在地のカルテを作る">現在地</button>
+    </form>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="map-wrap" aria-label="地図">
+    <div id="map"></div>
+    <div class="map-hint" id="hint">地図をタップすると、その地点のカルテを作ります</div>
+    <div class="samples" aria-label="例の地点">
+      <span>例：</span>
+      <button type="button" data-ll="35.68339,139.84018" data-n="東京都江東区東砂">江東区東砂</button>
+      <button type="button" data-ll="36.68447,138.27176" data-n="長野県長野市穂保">長野市穂保</button>
+      <button type="button" data-ll="34.63383,133.71881" data-n="岡山県倉敷市真備町川辺">倉敷市真備町</button>
+      <button type="button" data-ll="34.30400,132.51200" data-n="広島県安芸郡坂町小屋浦">坂町小屋浦</button>
+      <button type="button" data-ll="39.73570,141.96858" data-n="岩手県宮古市田老">宮古市田老</button>
+    </div>
+  </section>
+
+  <section class="chart" id="chart" aria-live="polite">
+    <div class="chart-empty" id="empty">
+      <h2>どこのカルテを作りますか</h2>
+      <p>住所を入れるか、地図をタップしてください。その地点について、次のことを1枚にまとめます。</p>
+      <ol>
+        <li>近くの自然災害伝承碑が伝える、過去の災害と「記録の空白」</li>
+        <li>土地の成り立ち（地形分類・明治期の低湿地・昔の航空写真）</li>
+        <li>いまの想定（洪水・家屋倒壊・土砂・津波・高潮）</li>
+        <li>災害の種類に合った指定緊急避難場所</li>
+        <li>住まいを決める前に、不動産会社と確かめること</li>
+      </ol>
+    </div>
+    <div id="result" hidden></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p><strong>データ出典</strong>：国土地理院「自然災害伝承碑」「地形分類（自然地形・人工地形）」「明治期の低湿地」「治水地形分類図」「空中写真（1945〜50年、1961〜69年、最新）」「指定緊急避難場所データ」「地理院地図」「住所検索API」「逆ジオコーダ」／国土地理院「重ねるハザードマップ」タイル（洪水浸水想定区域〔想定最大規模〕・家屋倒壊等氾濫想定区域・土砂災害警戒区域・津波浸水想定・高潮浸水想定区域）。</p>
+    <p>このカルテは公開データをもとにした目安です。区域の正式な指定や避難所の開設状況は、市区町村のハザードマップと発表をご確認ください。不動産情報ライブラリ（国土交通省）の価格・人口・液状化などのデータは、APIの利用登録後に組み込む予定です。イチBizアワード2026 不動産情報活用部門 応募用の試作版。</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js?v=20261205a"></script>
+</body>
+</html>
