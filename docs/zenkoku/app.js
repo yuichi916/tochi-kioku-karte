@@ -104,7 +104,10 @@
   // ---------- 自然災害伝承碑（国土地理院・ズーム7のタイル） ----------
   const loreTiles = new Map();
   const loreSeen = new Set();
-  const kindOf = (s) => (String(s || '').split(/[,、・\s]/).find(Boolean) || 'その他');
+  // 碑の災害の種類が複数あるとき（例：「地震,津波」）は、碑が主に伝える側を選ぶ
+  const KIND_RANK = ['津波', '高潮', '土砂災害', '洪水', '火山災害', '地震'];
+  const pickKind = (kl) => KIND_RANK.find((k) => kl.includes(k)) || kl[0] || 'その他';
+  const kindOf = (s) => pickKind(String(s || '').split(/[,、・\s]/).filter(Boolean));
   function parseLore(f) {
     const p = f.properties || {};
     const [lo, la] = f.geometry.coordinates;
@@ -130,7 +133,7 @@
       if (seen.has(k)) return false;
       seen.add(k);
       return e.y != null || !evs.some((o) => o.name === e.name && o.y != null);
-    }).map((e, i, arr) => ({ ...e, kind: kl.length === arr.length ? kl[i] : (kl[0] || 'その他') }));
+    }).map((e, i, arr) => ({ ...e, kind: kl.length === arr.length ? kl[i] : pickKind(kl) }));
     const info = String(p.DisasterInfo || '').replace(/\[([^\]]*)\]\((https?:[^)]+)\)/g, '').replace(/<br\s*\/?>/gi, '\n').trim();
     const ly = String(p.LoreYear || '').match(/^\d{3,4}/);
     return {
@@ -486,7 +489,7 @@
         n: lfs ? esc(lfs[0]) : lf.err ? '読み込めませんでした' : '詳しい地形分類のない地域', b: base0 ? `もとは${esc(nrm(base0.name))}` : lf.swale ? '明治期は低湿地' : '' },
       { to: 's-ima', ic: 'water', k: 'いまの想定（最大）', lv: nowLv,
         v: deep ? (deep.h.max == null ? '浸水' : esc(deep.h.label)) : haz.sed.length ? '土砂' : haz.err ? '—' : 'なし',
-        n: deep ? `${deep.t.replace('とき', '')}・${depthWord(deep.h)}` : haz.sed.length ? `土砂災害${sedSp ? '特別' : ''}警戒区域（${haz.sed.map((x) => x.name).join('・')}）` : haz.err ? '判定できませんでした' : '浸水・土砂の想定区域の外',
+        n: deep ? `${deep.t.replace(/の?とき$/, '')}・${depthWord(deep.h)}` : haz.sed.length ? `土砂災害${sedSp ? '特別' : ''}警戒区域（${haz.sed.map((x) => x.name).join('・')}）` : haz.err ? '判定できませんでした' : '浸水・土砂の想定区域の外',
         b: [haz.hanran && '家屋倒壊', deep && haz.sed.length && (sedSp ? '土砂 特別警戒' : '土砂災害警戒')].filter(Boolean).join('・') + (haz.hanran || (deep && haz.sed.length) ? '区域' : '') },
       { to: 's-hinan', ic: 'flag', k: '避難先', lv: shLv, v: sh0 ? `徒歩${walk(sh0.d)}<small>分</small>` : '—',
         n: sh0 ? `${shKindName}のとき・${fmtDist(sh0.d)}` : '読み込めませんでした', b: sh0 && sh0.d > 3000 ? '3km以内になし' : '' },
@@ -498,7 +501,7 @@
     const SRC = (t) => `<span class="src">${t}</span>`;
     const insight = since >= 50 && since >= (gap ? gap.gap : 0)
       ? `<p class="insight">最後の記録（${lastEv.y}年「${esc(lastEv.name)}」）から<b>${since}年</b>。当時を覚えている人は少なくなっています。</p>`
-      : gap && gap.gap >= 50 ? `<p class="insight"><b>${gap.gap}年</b>記録が途切れたあとに、「${esc(gap.b.name)}」（${gap.b.y}年）が起きました。</p>`
+      : gap && gap.gap >= 50 ? `<p class="insight"><b>${gap.gap}年</b>記録が途切れたあとに、${/^(大?洪水|浸水|水害|高潮|津波|地震|土砂災害|がけ崩れ)$/.test(gap.b.name) ? `${gap.b.y}年の${esc(gap.b.name)}` : `「${esc(gap.b.name)}」（${gap.b.y}年）`}が起きました。</p>`
         : lastEv ? `<p class="insight">最後の記録は<b>${lastEv.y}年</b>の「${esc(lastEv.name)}」です。</p>` : '';
 
     $('#result').innerHTML = `
