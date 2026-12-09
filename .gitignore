@@ -5,3 +5,7 @@ poster/chk.jpg
 poster/poster_preview*.png
 poster/poster_preview*.jpg
 submission/
+
+# 不動産情報ライブラリの答えの写しと問い合わせの記録（手元だけ）
+data_raw/reinfolib_cache/
+data_raw/reinfolib_access.log

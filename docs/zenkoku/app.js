@@ -25,7 +25,7 @@
   const KIND_COLOR = { 洪水: '#2b6cb0', 土砂災害: '#8a5a2b', 地震: '#7a4fa0', 津波: '#1d3f8f', 高潮: '#1f8a8a', 火山災害: '#b8322a', その他: '#6b7780' };
   const SH_KIND = { 1: '洪水', 2: '土砂災害', 3: '高潮', 4: '地震', 5: '津波', 6: '大規模な火事', 7: '内水氾濫', 8: '火山' };
   const WALK = 80; // m/分（不動産の表示規約の目安）
-  const VER = '20261206b';
+  const VER = '20261209g';
   const NOW = new Date().getFullYear();
 
   const state = { here: null, radius: 5000, place: '', lf: null };
@@ -334,6 +334,147 @@
     } catch { return ''; }
   }
 
+  // ---------- 不動産情報ライブラリ（手元の中継 scripts/reinfolib_local.py があるときだけ） ----------
+  // キーはブラウザに渡さない。中継が同じ住所の /lib/ でキーを付けて取り次ぐ
+  const LIB_HOST = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const libReady = LIB_HOST
+    ? fetch('/lib/ping').then((r) => (r.ok ? r.json() : null)).then((j) => !!(j && j.ok)).catch(() => false)
+    : Promise.resolve(false);
+  const libGet = (api, q) => fetch(`/lib/${api}?${new URLSearchParams(q)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // 点を含むタイルと、点に近い側の隣（2×2）。z=14 のタイルは約2km四方なので、半径1kmが入る
+  const near4 = (la, lo, z) => {
+    const t = tileXY(la, lo, z);
+    const sx = t.fx < 0.5 ? -1 : 1, sy = t.fy < 0.5 ? -1 : 1;
+    return [{ x: t.x, y: t.y }, { x: t.x + sx, y: t.y }, { x: t.x, y: t.y + sy }, { x: t.x + sx, y: t.y + sy }];
+  };
+  // 図形のいちばん近い頂点までの距離（図形の中なら0）
+  function geomDist(g, here) {
+    if (!g) return Infinity;
+    if (inGeom(g, here.lo, here.la)) return 0;
+    let best = Infinity;
+    const walkC = (c) => {
+      if (typeof c[0] === 'number') { best = Math.min(best, dist(here, { la: c[1], lo: c[0] })); return; }
+      for (const s of c) walkC(s);
+    };
+    walkC(g.coordinates);
+    return best;
+  }
+  const yen = (s) => { const m = String(s ?? '').replace(/,/g, '').match(/(\d+)/); return m ? +m[1] : null; };
+  // 国土調査の災害の種類 → 碑と同じ色分け
+  const XST_KIND = { 11: '洪水', 12: '洪水', 13: '高潮', 14: '高潮', 21: '土砂災害', 22: '土砂災害', 23: '土砂災害', 24: '土砂災害', 33: '地震', 34: '土砂災害', 37: '津波', 38: '津波' };
+  const XST_WHAT = { 11: '浸水した範囲', 12: '堤防が切れた所', 13: '高潮で浸水した範囲', 14: '高潮で堤防が切れた所', 21: 'がけ崩れ', 22: '地すべり', 23: '土砂で川がせき止められた所', 24: '土石流', 33: '液状化', 34: '地震で崩れた所', 37: '津波の高さの記録', 38: '津波で浸水した範囲' };
+  const XST_WORD = { 11: '浸水', 12: '堤防の決壊', 13: '高潮', 14: '高潮', 21: 'がけ崩れ', 22: '地すべり', 23: '土砂災害', 24: '土石流', 33: '液状化', 34: '地震', 37: '津波', 38: '津波' };
+  // 出典の図の名前から、災害の名前だけを取り出す。
+  // 「昭和33年9月台風第22号の水害(東京都)」→「昭和33年9月台風第22号の水害」、「岡山県（2011）平成23年９月台風12号浸水実績図．」→「平成23年９月台風12号」
+  // 「平成30年７月豪雨災害対応検証報告書」→「平成30年７月豪雨」、「真備町台風17号による水害記録誌」→「台風17号」
+  // 「荒川・隅田川流域浸水実績図(…)」「総社市水害区域図」のように、災害の名前がないものは null
+  function eventName(src) {
+    let s = String(src || '').replace(/[（(][^）)]*[）)]/g, '').replace(/[．.。\s]+$/g, '');
+    for (let i = 0; i < 3; i++) {
+      s = s.replace(/(の|による)?(浸水|被害|災害|水害)?(対応)?(検証)?(調査)?(実績図|区域図|範囲図|記録図|調査図|報告書|記録誌|災害誌|記録|誌|図|報告)$/, '')
+        .replace(/(の|による)(水害|被害|災害|浸水域等?)$/, '').replace(/(の)?浸水域等?$/, '');
+    }
+    const era = s.search(/(明治|大正|昭和|平成|令和|\d{4}年|[１２]\d{3}年)/);
+    if (era > 0) s = s.slice(era);
+    else if (era < 0) {
+      // 「真備町台風17号」の「真備町」のような、頭の地名だけ落とす（「伊勢湾台風」はそのまま）
+      for (let i = 0; i < 2; i++) {
+        const m = s.match(/^(.+?[都道府県市区町村郡])(?=.{0,5}(台風|豪雨|大雨|地震|津波|高潮|噴火))/);
+        if (m) s = s.slice(m[1].length);
+      }
+    }
+    if (!/台風|豪雨|大雨|地震|津波|水害|洪水|高潮|噴火|梅雨|前線|出水/.test(s) || s.length > 24) return null;
+    return /^(大?洪水|浸水|水害|高潮|津波|地震|豪雨|大雨|台風|出水)$/.test(s) ? null : s;
+  }
+
+  // 国土調査（災害履歴）：この地点に重なる記録と、1km以内の記録。
+  // 同じ年月・同じ種類の記録は、出典の図がちがっても1つの出来事にまとめる
+  async function libDisasters(la, lo) {
+    const here = { la, lo };
+    const tiles = await Promise.all(near4(la, lo, 14).map((t) => libGet('XST001', { z: 14, x: t.x, y: t.y })));
+    if (tiles.every((j) => !j)) return null;
+    const g = new Map();
+    for (const j of tiles) {
+      for (const f of (j && j.features) || []) {
+        const p = f.properties || {};
+        const d = geomDist(f.geometry, here);
+        if (d > 1000) continue;
+        const ds = String(p.disaster_date ?? '');
+        const y = +ds.slice(0, 4) >= 1500 ? +ds.slice(0, 4) : null, m = +ds.slice(4, 6) || null;
+        const code = +p.disastertype_code;
+        const k = `${y || '?'}-${m || '?'}:${code}`;
+        const e = g.get(k) || { y, m, code, ev: null, kind: XST_KIND[code] || 'その他', what: XST_WHAT[code] || '', src: new Set(), d };
+        e.d = Math.min(e.d, d);
+        const src = String(p.disaster_source || '').trim();
+        if (src) e.src.add(src);
+        e.ev = e.ev || eventName(src);
+        g.set(k, e);
+      }
+    }
+    return [...g.values()].map((e) => ({
+      ...e, src: [...e.src],
+      // 名前：出典に災害の名前があればそれ、なければ「浸水」など種類のことば
+      name: e.ev || XST_WORD[e.code] || '災害',
+      when: e.y ? `${e.y}年${e.m ? `${e.m}月` : ''}` : '年不明',
+    })).sort((a, b) => (a.d > 0) - (b.d > 0) || (b.y || 0) - (a.y || 0) || (b.m || 0) - (a.m || 0));
+  }
+
+  // 地価公示・地価調査：いちばん近い住宅地の地点を、1995年からたどる
+  const pointsOf = (j) => ((j && j.features) || []).filter((f) => f.geometry && f.geometry.type === 'Point')
+    .map((f) => ({ p: f.properties || {}, la: f.geometry.coordinates[1], lo: f.geometry.coordinates[0] }))
+    .filter((q) => yen(q.p.u_current_years_price_ja));
+  // 地価調査は7月1日、地価公示は1月1日の価格
+  const isChosa = (p) => /7月1日/.test(p.target_year_name_ja || '') || /[（(]県[)）]/.test(p.standard_lot_number_ja || '');
+  async function libPrices(la, lo) {
+    const here = { la, lo };
+    // 最新の年がまだ出ていないこともあるので、3年さかのぼる。それでもなければ範囲を広げる（z=13）
+    let latest = null, list = [], answered = false;
+    found: for (const z of [14, 13]) {
+      for (const yr of [NOW, NOW - 1, NOW - 2]) {
+        const tiles = await Promise.all(near4(la, lo, z).map((t) => libGet('XPT002', { z, x: t.x, y: t.y, year: yr, useCategoryCode: '00' })));
+        if (tiles.some(Boolean)) answered = true;
+        list = tiles.flatMap(pointsOf);
+        if (list.length) { latest = yr; break found; }
+      }
+    }
+    if (!list.length) return answered ? { none: true } : null;
+    list.forEach((q) => { q.d = dist(here, q); });
+    list.sort((a, b) => a.d - b.d);
+    const pt = list[0], chosa = isChosa(pt.p);
+    const t = tileXY(pt.la, pt.lo, 14);
+    const series = [];
+    for (let yr = latest; yr >= 1995; yr--) {
+      const j = await libGet('XPT002', { z: 14, x: t.x, y: t.y, year: yr, priceClassification: chosa ? 1 : 0, useCategoryCode: '00' });
+      const cand = pointsOf(j);
+      // 同じ地点ID、なければ同じ場所（30m以内）の地点を同じ地点とみなす
+      const same = cand.find((q) => q.p.point_id === pt.p.point_id) || cand.find((q) => dist(q, pt) <= 30);
+      if (!same) { if (series.length) break; continue; }
+      series.push({ y: yr, v: yen(same.p.u_current_years_price_ja) });
+    }
+    series.reverse();
+    return {
+      d: pt.d, chosa, kind: chosa ? '地価調査' : '地価公示', at: chosa ? '7月1日' : '1月1日',
+      no: pt.p.standard_lot_number_ja || '', addr: pt.p.location || '', station: pt.p.nearest_station_name_ja || '', series,
+    };
+  }
+
+  // 地点を選ぶたびに取りにいく。カルテの表示は先に出し、この欄だけ後から埋める
+  function libAt(la, lo, seq) {
+    state.lib = { loading: true };
+    Promise.all([libDisasters(la, lo), libPrices(la, lo)]).then(([dis, price]) => {
+      if (seq !== pickSeq) return;
+      state.lib = { dis, price };
+      renderLib();
+    });
+  }
+  let libOn = false;
+  libReady.then((ok) => {
+    libOn = ok;
+    if (!ok || !state.here || state.lib) return;
+    libAt(state.here.la, state.here.lo, pickSeq);
+    if (state.haz) render(); // カルテがもう出ていれば欄を足す。まだなら pick() の描画で入る
+  });
+
   // ---------- カルテ作成 ----------
   let pickSeq = 0;
   async function pick(la, lo, opts = {}) {
@@ -348,6 +489,8 @@
     const out = $('#result');
     out.hidden = false;
     out.innerHTML = `<div class="skel" aria-label="カルテを作っています"><div class="sk sk-h"></div><div class="sk sk-v"></div><div class="tiles">${'<div class="sk sk-t"></div>'.repeat(4)}</div><p class="fine">伝承碑・地形・ハザードを読み込んでいます…</p></div>`;
+    state.lib = null;
+    if (libOn) libAt(la, lo, seq);
     const [name, haz, lf, lore] = await Promise.all([
       opts.name ? Promise.resolve(opts.name) : placeName(la, lo), hazardsAt(la, lo), landformAt(la, lo), loreAround(la, lo),
     ]);
@@ -534,7 +677,7 @@
       </div>
 
       <nav class="knav" aria-label="カルテの項目">
-        <a href="#s-kioku" data-to="s-kioku">記憶</a><a href="#s-naritachi" data-to="s-naritachi">成り立ち</a><a href="#s-ima" data-to="s-ima">いまの想定</a><a href="#s-hinan" data-to="s-hinan">避難先</a><a href="#s-check" data-to="s-check">確かめること</a>
+        <a href="#s-kioku" data-to="s-kioku">記憶</a><a href="#s-naritachi" data-to="s-naritachi">成り立ち</a><a href="#s-ima" data-to="s-ima">いまの想定</a><a href="#s-hinan" data-to="s-hinan">避難先</a><a href="#s-check" data-to="s-check">確かめること</a>${state.lib ? '<a href="#s-lib" data-to="s-lib">価格</a>' : ''}
       </nav>
 
       <section class="sec" id="s-kioku">
@@ -609,14 +752,14 @@
         <ul class="todo">${checks.map((c, i) => `<li><input type="checkbox" id="chk-${i}"><label for="chk-${i}"><b>${c.t}</b><span>${c.why}</span></label></li>`).join('')}</ul>
       </section>
 
-      <section class="next">
+      ${state.lib ? '<section class="sec" id="s-lib"></section>' : `<section class="next">
         <p class="next-h">次の段階　不動産情報ライブラリとつなぐ（準備中）</p>
         <div class="flow">
           <span>災害履歴<small>XST001</small></span><span>取引価格・地価<small>XIT001・XPT002</small></span><span>液状化・盛土<small>XKT025・XKT020</small></span>
           ${ic('next')}<b>同じ年表に</b>
         </div>
         <p class="fine">災害のあと価格はどう動き、記憶が薄れると戻るのか。そこまで1枚で見えるようにします。</p>
-      </section>
+      </section>`}
 
       <p class="foot-note">公開データからの目安です。正式な区域と避難情報は、${esc(muniName)}のハザードマップと発表で確かめてください。
         <a href="https://disaportal.gsi.go.jp/maps/?ll=${here.la},${here.lo}&z=16&base=pale&vs=c1j0l0u0" target="_blank" rel="noopener">重ねるハザードマップで見る</a></p>`;
@@ -626,6 +769,7 @@
     void R.offsetWidth;
     R.classList.add('result-in');
     bindResult(stones);
+    renderLib();
   }
 
   function bindResult(stones) {
@@ -721,6 +865,194 @@
       <div class="tl-ticks">${ticks.map((t) => `<span style="left:${p(t).toFixed(2)}%">${t}</span>`).join('')}<span class="now" style="left:${p(NOW).toFixed(2)}%">今</span></div>
     </div>
     <div class="kinds">${[...new Set(dated.map((e) => e.kind))].map((k) => `<span><i style="background:${KIND_COLOR[k] || KIND_COLOR.その他}"></i>${esc(k)}</span>`).join('')}<span class="muted">●の大きさ＝碑の数</span></div>`;
+  }
+
+  // ---------- 六 価格と記憶を同じ年表に（不動産情報ライブラリ） ----------
+  const LIB_CREDIT = 'このサービスは、国土交通省の不動産情報ライブラリのAPI機能を使用していますが、提供情報の最新性、正確性、完全性等が保証されたものではありません。';
+  const GENERIC = /^(大?洪水|浸水|水害|高潮|津波|地震|土砂災害|がけ崩れ|地すべり|土石流|液状化|堤防の決壊)$/;
+  // 文の中での災害の呼び方。「昭和33年…台風」のように年が名前に入っていれば、年を重ねて書かない
+  const evName = (e) => (GENERIC.test(e.name) ? `${e.y}年${e.m ? `${e.m}月` : ''}の${esc(e.name)}`
+    : /^(明治|大正|昭和|平成|令和)/.test(e.name) ? `「${esc(e.name)}」` : `${e.y}年の「${esc(e.name)}」`);
+  const man = (v) => (v >= 10000 ? `${(v / 10000).toFixed(v >= 1e6 ? 0 : 1).replace(/\.0$/, '')}万円` : `${v.toLocaleString()}円`);
+  const pctTxt = (x) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x).toFixed(1)}%`;
+
+  function renderLib() {
+    const box = document.getElementById('s-lib');
+    if (!box || !state.lib) return;
+    const head = '<div class="sec-h"><h3><i class="kn">六</i>価格と記憶を同じ年表に</h3></div>';
+    if (state.lib.loading) {
+      box.innerHTML = `${head}<div class="sk sk-pc"></div><p class="fine">不動産情報ライブラリから、国の災害の記録と地価を読み込んでいます。初めての地点は30秒ほどかかります…</p>`;
+      return;
+    }
+    const { dis, price } = state.lib;
+    const ser = (price && price.series) || [];
+    const y0 = ser.length ? ser[0].y : null, y1 = ser.length ? ser[ser.length - 1].y : null;
+    // 年表に載せる災害：国の調査（1km以内）と、碑（カルテの範囲）。同じ年・同じ種類はひとつに
+    const lore = loreEvents((state.lore || []).filter((s) => s.d <= state.radius)).filter((e) => e.y);
+    const marks = new Map();
+    const addMark = (e, from) => {
+      const k = `${e.y}:${e.kind}`;
+      const m = marks.get(k) || { y: e.y, m: e.m || null, kind: e.kind, name: e.name, from: new Set(), here: false };
+      if (GENERIC.test(m.name) && !GENERIC.test(e.name)) m.name = e.name; // 「浸水」より碑の「カスリーン台風」などを名前に
+      m.from.add(from);
+      if (from === '国の調査' && e.d === 0) m.here = true;
+      if (from === '国の調査' && !m.m) m.m = e.m || null;
+      marks.set(k, m);
+    };
+    (dis || []).filter((e) => e.y).forEach((e) => addMark(e, '国の調査'));
+    lore.forEach((e) => addMark(e, '碑'));
+    const inRange = [...marks.values()].filter((m) => y0 && m.y >= y0 && m.y <= y1).sort((a, b) => a.y - b.y);
+    // グラフより前の災害（地価をたどれるのは1995年から。地点によってはもっと後から）
+    const before = [...marks.values()].filter((m) => y0 && m.y < y0).sort((a, b) => b.y - a.y || (b.m || 0) - (a.m || 0) || b.here - a.here);
+
+    // ひと言：いちばん確かな災害（この地点に重なる国の記録 → 近くの国の記録 → 碑）の前後で、価格がどう動いたか
+    const vOf = (y) => (ser.find((s) => s.y === y) || {}).v;
+    const tier = (m) => (m.here ? 0 : m.from.has('国の調査') ? 1 : 2);
+    const key = inRange.filter((m) => m.y < y1).sort((a, b) => tier(a) - tier(b) || b.y - a.y)[0];
+    let insight = '';
+    if (key) {
+      // 地価公示は1月1日、地価調査は7月1日の価格。災害の前と後の値をとる
+      const early = price.chosa && key.m && key.m < 7;
+      const yb = early ? key.y - 1 : key.y, ya = early ? key.y : key.y + 1;
+      const vb = vOf(yb), va = vOf(ya);
+      if (vb && va) {
+        const ch = ((va - vb) / vb) * 100;
+        // 災害の前から下がっていた土地もあるので、その前の数年の動き（年あたり）を添える
+        const k0 = ser.find((s) => s.y >= yb - 5 && s.y < yb);
+        const trend = k0 && yb - k0.y >= 3 ? `（その前の${yb - k0.y}年は、年に${pctTxt((Math.pow(vb / k0.v, 1 / (yb - k0.y)) - 1) * 100)}）` : '';
+        if (ch < -0.05) {
+          const back = ser.find((s) => s.y > ya && s.v >= vb);
+          insight = `${evName(key)}のあと、近くの地価は<b>${pctTxt(ch)}</b>${trend}。` + (back
+            ? `災害の前の値に戻ったのは${back.y}年、<b>${back.y - key.y}年後</b>でした。`
+            : `${y1}年になっても、災害の前の<b>${Math.round((vOf(y1) / vb) * 100)}%</b>のままです。`);
+        } else {
+          insight = `${evName(key)}のあとも、近くの地価は<b>${pctTxt(ch)}</b>と下がっていません。`;
+        }
+      }
+    }
+    if (!insight && ser.length >= 2) {
+      const r = ser[ser.length - 1].v / ser[0].v;
+      const moved = r >= 1.1 ? `<b>${r.toFixed(1)}倍</b>になりました` : r <= 0.9 ? `<b>${Math.round(r * 100)}%</b>に下がりました` : `<b>${pctTxt((r - 1) * 100)}</b>で、ほぼ横ばいです`;
+      const last = !inRange.length && before[0];
+      // 災害がグラフより前にしかない土地：記録が途切れてからの年数と、その間の地価の動きを並べる
+      insight = last
+        ? `最後の災害の記録（${evName(last)}）から<b>${NOW - last.y}年</b>。${y0}年からの${y1 - y0}年で、近くの地価は${moved}。`
+        : `${y0}年から${y1}年までに、近くの地価は${moved}。${inRange.length ? '' : 'この間も、それより前も、近くの碑と国の調査に災害の記録はありません。'}`;
+    }
+
+    const priceBlock = !price ? '<p class="empty-note">地価を読み込めませんでした。</p>'
+      : price.none ? '<p class="empty-note">近く（約4km）に、住宅地の地価公示・地価調査の地点がありません。</p>'
+        : `${priceChart(ser, inRange, price)}
+          <p class="fine">${esc(price.kind)}の地点「${esc(price.no)}」（${esc(price.addr)}、ここから${fmtDist(price.d)}）の住宅地の価格。毎年${price.at}時点の1㎡あたり。${inRange.length ? '縦の線は災害の年です。' : ''}${before.length ? `${y0}年より前の災害：${before.slice(0, 4).map((m) => `${m.y}年${m.m ? `${m.m}月` : ''}の${esc(m.name)}${m.here ? '（この地点）' : ''}`).join('、')}${before.length > 4 ? ' ほか' : ''}。` : ''}</p>
+          <details class="more-d"><summary>数字で見る</summary>
+            <table class="pt"><thead><tr><th scope="col">年</th><th scope="col">1㎡あたり</th><th scope="col">前年比</th><th scope="col">この年の災害</th></tr></thead><tbody>
+            ${ser.map((s, i) => `<tr><th scope="row">${s.y}</th><td>${s.v.toLocaleString()}円</td><td>${i ? pctTxt(((s.v - ser[i - 1].v) / ser[i - 1].v) * 100) : '—'}</td><td>${inRange.filter((m) => m.y === s.y).map((m) => esc(m.name)).join('、')}</td></tr>`).join('')}
+            </tbody></table></details>`;
+
+    const disBlock = dis === null ? '<p class="empty-note">国の災害の記録を読み込めませんでした。</p>'
+      : !dis.length ? '<p class="empty-note">1km以内に、国の調査で記録された災害はありません。記録がないことは、災害がなかったことを意味しません。</p>'
+        : `<ul class="dl">${dis.slice(0, 8).map((e) => `<li style="--k:${KIND_COLOR[e.kind] || KIND_COLOR.その他}">
+            <span class="dl-y">${e.y ? `${e.y}<small>${e.m ? `${e.m}月・` : ''}${esc(wareki(e.y))}</small>` : '年不明'}</span>
+            <span class="dl-n">${esc(e.name)}<small>${esc(e.what)}${e.src.length ? `｜出典：${esc(e.src.map((x) => x.replace(/[．.。]+$/, '')).join('、'))}` : ''}</small></span>
+            <span class="dl-d">${e.d === 0 ? '<b>この地点</b>' : `${fmtDist(e.d)}先`}</span></li>`).join('')}</ul>
+          ${dis.length > 8 ? `<p class="fine">ほか${dis.length - 8}件。</p>` : ''}`;
+
+    box.innerHTML = `${head}
+      ${insight ? `<p class="insight">${insight}</p>` : ''}
+      ${priceBlock}
+      <h4 class="lib-sub">国の調査に残る災害（半径1km）</h4>
+      ${disBlock}
+      <p class="fine">価格は景気や周りの開発でも動きます。災害だけの影響を示すものではありません。${'<span class="src">国土交通省 不動産情報ライブラリ（災害履歴・地価公示・地価調査）</span>'}</p>
+      <p class="fine lib-credit">${LIB_CREDIT}この欄は、カルテの作成者の責任で表示しています。</p>`;
+    bindChart(box, ser, inRange);
+  }
+
+  // 地価の折れ線。線はSVG、文字はHTMLで置いて大きさを保つ（年表と同じ作り）
+  function priceChart(ser, marks, price) {
+    if (ser.length < 2) return ser.length ? `<p class="empty-note">${ser[0].y}年：1㎡あたり${ser[0].v.toLocaleString()}円（たどれる年が1年分だけです）</p>` : '';
+    const y0 = ser[0].y, y1 = ser[ser.length - 1].y;
+    const vs = ser.map((s) => s.v), hi = Math.max(...vs), lo0 = Math.min(...vs);
+    const base = lo0 < hi * 0.4 ? 0 : lo0;
+    const raw = (hi - base) / 3, mag = 10 ** Math.floor(Math.log10(raw || 1));
+    const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw);
+    const yLo = Math.floor(base / step) * step, yHi = Math.ceil(hi / step) * step + (Math.ceil(hi / step) * step === hi ? step : 0);
+    const px = (y) => ((y - y0) / Math.max(1, y1 - y0)) * 100;
+    const py = (v) => (1 - (v - yLo) / (yHi - yLo)) * 100;
+    const line = ser.map((s, i) => `${i ? 'L' : 'M'}${(px(s.y) * 10).toFixed(1)} ${(py(s.v) * 10).toFixed(1)}`).join('');
+    const area = `${line}L${(px(y1) * 10).toFixed(1)} 1000L0 1000Z`;
+    const grid = [];
+    for (let v = yLo; v <= yHi + 1; v += step) grid.push(v);
+    const tickStep = y1 - y0 > 20 ? 10 : 5;
+    const ticks = [];
+    for (let y = Math.ceil(y0 / tickStep) * tickStep; y <= y1; y += tickStep) if (px(y) > 18 && px(y) < 82) ticks.push(y);
+    // 災害の名札（線は全部引く。重なる名札は、描いたあと bindChart で省く）
+    const labs = marks.map((m) => ({ m, x: px(m.y), show: true }));
+    const al = (x) => (x < 12 ? 'al-l' : x > 88 ? 'al-r' : '');
+    const short = (n) => (n.length > 9 ? `${n.slice(0, 9)}…` : n);
+    const first = ser[0], last = ser[ser.length - 1];
+    return `<div class="pc">
+      <p class="vh">${esc(price.kind)}の住宅地の価格のグラフ：${first.y}年 1㎡あたり${first.v.toLocaleString()}円から、${last.y}年 ${last.v.toLocaleString()}円。${marks.length ? `災害の年${marks.length}つを縦の線で示しています。` : 'この間の災害の記録はありません。'}各年の数字は下の「数字で見る」にあります。</p>
+      <div class="pc-labs" aria-hidden="true">${labs.filter((l) => l.show).map(({ m, x }) => `<span class="pc-lab ${al(x)}" style="left:${x.toFixed(2)}%;--c:${KIND_COLOR[m.kind] || KIND_COLOR.その他}"><b>${m.y}</b>${esc(short(m.name))}</span>`).join('')}</div>
+      <div class="pc-plot" tabindex="0" data-lo="${yLo}" data-hi="${yHi}" aria-label="グラフの上を指でなぞると、各年の価格が出ます。左右の矢印キーでも動かせます">
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path class="pc-area" d="${area}"/></svg>
+        ${grid.map((v, i) => `<div class="pc-g" style="top:${py(v).toFixed(2)}%"><span>${man(v)}${i === grid.length - 1 ? '/㎡' : ''}</span></div>`).join('')}
+        ${labs.map(({ m, x }) => `<i class="pc-ev${m.here ? ' here' : ''}" style="left:${x.toFixed(2)}%;--c:${KIND_COLOR[m.kind] || KIND_COLOR.その他}"></i>`).join('')}
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path class="pc-line" d="${line}"/></svg>
+        <span class="pc-end" style="left:${px(last.y).toFixed(2)}%;top:${py(last.v).toFixed(2)}%"></span>
+        <span class="pc-endlab" style="top:${py(last.v).toFixed(2)}%">${man(last.v)}</span>
+        <i class="pc-x" hidden></i><i class="pc-dot" hidden></i><div class="pc-tip" hidden></div>
+      </div>
+      <div class="pc-ticks" aria-hidden="true"><span class="al-l" style="left:0">${y0}</span>${ticks.map((t) => `<span style="left:${px(t).toFixed(2)}%">${t}</span>`).join('')}<span class="al-r" style="left:100%">${y1}</span></div>
+    </div>`;
+  }
+
+  // 指・マウスで年をなぞると、その年の価格と災害が出る
+  function bindChart(box, ser, marks) {
+    const plot = box.querySelector('.pc-plot');
+    if (!plot || ser.length < 2) return;
+    // 名札が重なったら、新しい年（右）を残す。省いた災害も、線となぞったときの表示には出る
+    const fit = () => {
+      const ls = [...box.querySelectorAll('.pc-lab')];
+      ls.forEach((l) => { l.hidden = false; });
+      let edge = Infinity;
+      for (const l of ls.reverse()) {
+        const r = l.getBoundingClientRect();
+        if (r.right + 6 > edge) { l.hidden = true; continue; }
+        edge = r.left;
+      }
+    };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(plot);
+    const x = plot.querySelector('.pc-x'), dot = plot.querySelector('.pc-dot'), tip = plot.querySelector('.pc-tip');
+    const y0 = ser[0].y, y1 = ser[ser.length - 1].y;
+    const lo = +plot.dataset.lo, hi = +plot.dataset.hi;
+    let idx = ser.length - 1;
+    const show = (i) => {
+      idx = Math.max(0, Math.min(ser.length - 1, i));
+      const s = ser[idx], prev = ser[idx - 1];
+      const left = ((s.y - y0) / Math.max(1, y1 - y0)) * 100;
+      const top = (1 - (s.v - lo) / (hi - lo)) * 100;
+      x.style.left = `${left}%`; dot.style.left = `${left}%`; dot.style.top = `${top}%`;
+      const ev = marks.filter((m) => m.y === s.y);
+      tip.innerHTML = `<b>${s.y}年</b>${s.v.toLocaleString()}円/㎡${prev ? `<small>前年比 ${pctTxt(((s.v - prev.v) / prev.v) * 100)}</small>` : ''}${ev.map((m) => `<em style="--c:${KIND_COLOR[m.kind] || KIND_COLOR.その他}">${esc(m.name)}</em>`).join('')}`;
+      tip.classList.toggle('flip', left > 60);
+      tip.style.left = `${left}%`;
+      x.hidden = dot.hidden = tip.hidden = false;
+    };
+    const hide = () => { x.hidden = dot.hidden = tip.hidden = true; };
+    const at = (e) => {
+      const r = plot.getBoundingClientRect();
+      const yr = y0 + ((e.clientX - r.left) / r.width) * (y1 - y0);
+      show(ser.reduce((b, s, i) => (Math.abs(s.y - yr) < Math.abs(ser[b].y - yr) ? i : b), 0));
+    };
+    plot.addEventListener('pointermove', at);
+    plot.addEventListener('pointerdown', at);
+    plot.addEventListener('pointerleave', hide);
+    plot.addEventListener('focus', () => show(idx));
+    plot.addEventListener('blur', hide);
+    plot.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(idx + (e.key === 'ArrowRight' ? 1 : -1)); }
+    });
   }
 
   // ---------- 昔と今の写真（境目を動かして見比べる） ----------

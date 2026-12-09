@@ -298,6 +298,56 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .flow span { display: grid; padding: 4px 10px; border: 1px solid var(--rule); background: #fff; font-size: .82rem; font-weight: 700; line-height: 1.3; }
 .flow small { font-weight: 400; font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 六 価格と記憶（不動産情報ライブラリ。手元の中継があるときだけ出る） */
+.sk-pc { height: 200px; margin: 4px 0 8px; background: linear-gradient(90deg, #ece7dc 25%, #f6f2ea 45%, #ece7dc 65%); background-size: 300% 100%; animation: sk 1.2s linear infinite; }
+.pc { margin: 4px 0 0; }
+.pc-labs { position: relative; height: 34px; margin: 0 2px; }
+.pc-lab { position: absolute; bottom: 2px; transform: translateX(-50%); display: grid; justify-items: center; font-size: .7rem; color: var(--muted); line-height: 1.25; white-space: nowrap; }
+.pc-lab b { font-family: var(--f-mincho); font-weight: 900; font-size: .95rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pc-lab::after { content: ''; width: 7px; height: 7px; margin-top: 2px; border-radius: 50%; background: var(--c); }
+.pc-lab.al-l { transform: translateX(-4px); justify-items: start; }
+.pc-lab.al-r { transform: translateX(calc(-100% + 4px)); justify-items: end; }
+.pc-plot { position: relative; height: 190px; margin: 0 2px; border-bottom: 1px solid var(--rule-d); touch-action: pan-y; outline-offset: 4px; }
+.pc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pc-line { fill: none; stroke: var(--ai); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pc-area { fill: var(--ai-t); opacity: .7; }
+.pc-g { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--rule); }
+.pc-g span { position: absolute; left: 0; bottom: 1px; font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 2px var(--paper); }
+.pc [hidden] { display: none !important; }
+.pc-ev { position: absolute; top: -6px; bottom: 0; width: 0; border-left: 1.5px dashed var(--c); }
+.pc-ev.here { border-left-style: solid; border-left-width: 2px; }
+.pc-end { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--ai); box-shadow: 0 0 0 2px var(--paper); }
+.pc-endlab { position: absolute; right: 0; transform: translate(calc(100% + 6px), -50%); font-family: var(--f-mincho); font-weight: 900; font-size: .9rem; color: var(--ai); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pc-x { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--rule-d); pointer-events: none; }
+.pc-dot { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ai); pointer-events: none; }
+.pc-tip { position: absolute; top: 6px; transform: translateX(10px); display: grid; gap: 1px; min-width: 9.5em; padding: 6px 9px; background: var(--paper); border: 1px solid var(--rule-d); font-size: .78rem; line-height: 1.4; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 2; }
+.pc-tip.flip { transform: translateX(calc(-100% - 10px)); }
+.pc-tip b { font-family: var(--f-mincho); font-weight: 900; font-size: .92rem; }
+.pc-tip small { color: var(--muted); font-size: .72rem; }
+.pc-tip em { font-style: normal; font-weight: 700; font-size: .74rem; padding-left: 10px; position: relative; }
+.pc-tip em::before { content: ''; position: absolute; left: 0; top: .45em; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.pc-ticks { position: relative; height: 22px; margin: 0 2px 4px; }
+.pc-ticks span { position: absolute; top: 3px; transform: translateX(-50%); font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pc-ticks .al-l { transform: none; }
+.pc-ticks .al-r { transform: translateX(-100%); }
+#s-lib .pc { margin-right: 52px; }
+#s-lib .src { white-space: normal; }
+.pt { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.pt th, .pt td { padding: 3px 6px; border-bottom: 1px solid var(--rule); text-align: right; }
+.pt th[scope="row"] { font-weight: 700; }
+.pt td:last-child, .pt thead th:last-child { text-align: left; }
+.lib-sub { margin: 18px 0 6px; font-family: var(--f-mincho); font-weight: 900; font-size: .98rem; letter-spacing: .04em; }
+.dl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-d); }
+.dl li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 7px 2px 7px 12px; border-bottom: 1px solid var(--rule); position: relative; }
+.dl li::before { content: ''; position: absolute; left: 0; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--k); }
+.dl-y { font-family: var(--f-mincho); font-weight: 900; font-size: 1rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.dl-y small { display: block; font-family: var(--f-body); font-weight: 400; font-size: .66rem; color: var(--muted); }
+.dl-n { font-weight: 700; font-size: .9rem; line-height: 1.45; }
+.dl-n small { display: block; font-weight: 400; font-size: .74rem; color: var(--muted); }
+.dl-d { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dl-d b { color: var(--shu); }
+.lib-credit { padding-top: 6px; border-top: 1px dashed var(--rule); }
 .flow b { padding: 4px 10px; background: var(--rule-d); color: var(--paper); font-size: .88rem; }
 .foot-note { margin: 16px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); font-size: .74rem; color: var(--muted); }
 
@@ -372,7 +422,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .layout { display: block; }
   .chart { max-height: none; overflow: visible; padding: 0; background: #fff; }
   #result { border: 0; box-shadow: none; padding: 0; background: #fff; }
-  .tile, .ba, .hz, .tl, .stones, .sh li, .todo li, .sec-h, .lf2, .verdict { break-inside: avoid; }
+  .tile, .ba, .hz, .tl, .stones, .sh li, .todo li, .sec-h, .lf2, .verdict, .pc, .dl li { break-inside: avoid; }
+  .pc-x, .pc-dot, .pc-tip { display: none !important; }
   .sec-h { break-after: avoid; }
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tile { min-height: 0; }
