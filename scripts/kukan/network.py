@@ -25,6 +25,7 @@ class Shelter:
     address: str
     x: float
     y: float
+    snap_m: float = 0.0  # 道の節点から建物までのまっすぐの長さ
 
 
 @dataclass
@@ -117,7 +118,7 @@ def candidates(g: nx.Graph, start: Hashable, start_offset_m: float, shelter_at: 
             got_outside = True
         for s in shelter_at.get(n, []):
             if s.id not in got_shelters and len(out) < k:
-                out.append(Candidate("shelter", s.id, s.name, d + start_offset_m, s.x, s.y))
+                out.append(Candidate("shelter", s.id, s.name, d + start_offset_m + s.snap_m, s.x, s.y))
                 got_shelters.add(s.id)
         for nb, attr in g[n].items():
             nd = d + attr["weight"]

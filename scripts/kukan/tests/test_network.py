@@ -66,3 +66,11 @@ def test_snapper_nearest():
     g = line_graph()
     node, d = Snapper(g).nearest(130.0, 40.0)
     assert node == (100.0, 0.0) and round(d) == 50
+
+
+def test_shelter_snap_distance_is_added():
+    # 避難場所は道から少し離れている。道の節点からその建物までの分も道のりに足す
+    g = line_graph()
+    sh = {(300.0, 0.0): [Shelter("s0001", "中学校", "", 300.0, 40.0, snap_m=40.0)]}
+    out = candidates(g, (0.0, 0.0), 0.0, sh, lambda n: False)
+    assert round(out[0].dist_m) == 340
