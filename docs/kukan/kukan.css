@@ -198,3 +198,14 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px max(12px, env(safe-area-
 .plain { margin: 4px 0; }
 .about .scroll { margin-top: 10px; }
 .src td { font-size: .84rem; vertical-align: top; }
+.about-sec a, .credits li, .src td { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  table.mae { min-width: 0; }
+  table.mae, .mae tbody, .mae tr, .mae td { display: block; }
+  .mae thead { display: none; }
+  .mae tr { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .mae td { border: 0; padding: 2px 0; text-align: left; }
+  .mae td.num, .mae td.c-judge { display: inline-block; margin-right: 14px; }
+  .mae td.num::before { content: attr(data-l); font-size: .72rem; color: var(--muted); margin-right: 4px; }
+  .mae .routes { max-width: none; }
+}

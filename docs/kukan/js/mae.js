@@ -130,9 +130,9 @@ export async function renderMae(view, isCurrent, stopId) {
         const c = m.x.cand;
         return h("tr", { class: `st-${m.x.status}` },
           h("td", {}, h("b", { class: "sh-no on" }, k + 1), c ? c.name : "見つからない（要確認）", c ? h("span", { class: "hs" }, `${KIND[c.kind]}・${c.bearing}へ`) : null),
-          h("td", { class: "num" }, c ? `${c.dist_m}` : "—", c ? h("small", {}, "m") : null),
-          h("td", { class: "num" }, c ? `${Math.ceil(m.x.walkNormal)}・${Math.ceil(m.x.walkSlow)}` : "—", c ? h("small", {}, "分") : null),
-          h("td", { class: "num" }, `${m.seg.arrival_min}`, h("small", {}, "分")),
+          h("td", { class: "num", "data-l": "道のり" }, c ? `${c.dist_m}` : "—", c ? h("small", {}, "m") : null),
+          h("td", { class: "num", "data-l": "歩いて" }, c ? `${Math.ceil(m.x.walkNormal)}・${Math.ceil(m.x.walkSlow)}` : "—", c ? h("small", {}, "分") : null),
+          h("td", { class: "num", "data-l": "津波まで" }, `${m.seg.arrival_min}`, h("small", {}, "分")),
           h("td", { class: "c-judge" }, lineSample(m.x.status), STATUS_LABEL[m.x.status]),
           h("td", { class: "routes" }, m.routes.join("、")));
       }))))

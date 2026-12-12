@@ -11,13 +11,13 @@ export function route(pattern, render) {
   routes.push([pattern, render]);
 }
 
-let token = 0;
+let renderSeq = 0;
 let cleanup = null;
 
 async function go({ keepScroll = false } = {}) {
   const path = decodeURIComponent(location.hash.replace(/^#/, "")) || "/";
   const view = document.getElementById("view");
-  const mine = ++token;
+  const mine = ++renderSeq;
   const y = window.scrollY;
   if (cleanup) {
     try { cleanup(); } catch (e) { console.error(e); }
@@ -31,14 +31,14 @@ async function go({ keepScroll = false } = {}) {
     const m = re.exec(path);
     if (!m) continue;
     try {
-      const done = await render(m, view, () => mine === token);
-      if (mine === token && typeof done === "function") cleanup = done;
+      const done = await render(m, view, () => mine === renderSeq);
+      if (mine === renderSeq && typeof done === "function") cleanup = done;
       else if (typeof done === "function") done();
     } catch (e) {
       console.error(e);
-      if (mine === token) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "読み込めませんでした。"), h("p", { class: "fine" }, String(e.message || e))));
+      if (mine === renderSeq) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "読み込めませんでした。"), h("p", { class: "fine" }, String(e.message || e))));
     }
-    if (mine === token) window.scrollTo(0, keepScroll ? y : 0);
+    if (mine === renderSeq) window.scrollTo(0, keepScroll ? y : 0);
     return;
   }
   view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この画面はありません。"), h("p", {}, h("a", { href: "#/" }, "系統の一覧へ"))));
