@@ -1,0 +1,70 @@
+/* 印刷の3枚。画面では紙の大きさ（mm）で組み、そのまま印刷する */
+.print-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.print-tools .fine { margin: 0 0 0 6px; }
+.papers { overflow-x: auto; padding-bottom: 8px; }
+.paper { position: relative; background: #fff; color: #111; margin: 0 auto 16px; border: 1px solid var(--rule-d); font-family: var(--f-body); }
+.paper.portrait { width: 210mm; height: 297mm; }
+.paper.landscape { width: 297mm; height: 210mm; }
+.paper-in { position: absolute; inset: 10mm; display: flex; flex-direction: column; }
+.pg-head { flex: none; border-bottom: 2.5pt double #111; padding-bottom: 2.5mm; margin-bottom: 3mm; }
+.pg-head.cont { padding-bottom: 1.5mm; }
+.pg-kind { margin: 0; font-family: var(--f-mincho); font-weight: 700; font-size: 10pt; letter-spacing: .2em; }
+.paper h1 { margin: 1mm 0 0; font-family: var(--f-mincho); font-weight: 900; font-size: 20pt; line-height: 1.25; letter-spacing: .04em; }
+.paper h1 span { margin-left: 4mm; font-size: 11pt; font-weight: 700; color: #444; letter-spacing: 0; }
+.pg-sub { margin: 1mm 0 0; font-size: 9pt; }
+.pg-lead { margin: 1.5mm 0 0; font-size: 12pt; line-height: 1.5; }
+.pg-band { margin-top: 2mm; }
+.pg-ends { display: flex; justify-content: space-between; margin: .5mm 0 0; font-size: 8.5pt; }
+.landscape .pg-ends { font-size: 11pt; font-weight: 700; }
+.band.big { display: block; margin-top: 2mm; max-width: 100%; }
+.pg-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr; }
+.landscape .pg-body { grid-template-columns: 1fr 1fr 1fr; column-gap: 5mm; }
+.pg-slot { min-height: 0; overflow: hidden; }
+.pg-foot { flex: none; display: flex; gap: 4mm; justify-content: space-between; align-items: flex-end; border-top: .6pt solid #111; padding-top: 1.8mm; margin-top: 2mm; }
+.pg-foot p { margin: 0; font-size: 6.4pt; line-height: 1.45; color: #333; }
+.pg-num { flex: none; font-size: 8pt; font-weight: 700; }
+
+/* 表（行路表・停留所） */
+.pt { width: 100%; border-collapse: collapse; font-size: 8.6pt; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.pt th { font-family: var(--f-mincho); font-weight: 700; font-size: 7.6pt; text-align: left; padding: 1.2mm 1.5mm; border-top: 1pt solid #111; border-bottom: .6pt solid #111; }
+.pt td { padding: 1.1mm 1.5mm; border-bottom: .4pt solid #bbb; vertical-align: top; }
+.pt .num { text-align: right; white-space: nowrap; }
+.pt td.judge { white-space: nowrap; font-weight: 700; }
+.pt td.judge .sample { vertical-align: middle; margin-right: 1mm; }
+.pt .st-late td.judge, .pt .st-nocand td.judge { color: #c23b2c; }
+.pt td.note { font-size: 7.6pt; max-width: 46mm; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; border-bottom: 0; }
+.pt tr.dry td { color: #666; font-size: 7.6pt; padding-top: .6mm; padding-bottom: .6mm; }
+.pt.big { font-size: 12pt; line-height: 1.4; }
+.pt.big th { font-size: 9pt; }
+.pt.big td { padding: 2.2mm 1.8mm; vertical-align: middle; }
+.pt .dir { display: block; font-size: .78em; color: #444; }
+.pt .routes { font-size: 8pt; color: #333; max-width: 60mm; }
+
+/* 車内の掲示 */
+.sh-item { padding: 1.4mm 0 1.6mm; border-bottom: .5pt solid #999; break-inside: avoid; }
+.sh-item p { margin: 0; }
+.sh-span { font-size: 14pt; font-weight: 700; line-height: 1.35; }
+.sh-to { font-family: var(--f-mincho); font-weight: 900; font-size: 15pt; line-height: 1.3; margin-top: .6mm !important; }
+.sh-to span { margin-left: 2mm; white-space: nowrap; font-family: var(--f-body); font-weight: 700; font-size: 14pt; color: #00843d; }
+.sh-judge { font-size: 10pt; margin-top: .6mm !important; }
+.sh-judge .sample { vertical-align: middle; margin-right: 1.5mm; }
+.sh-item.dry .sh-span { font-size: 12pt; color: #555; }
+.sh-item.dry p:last-child { font-size: 11pt; color: #555; }
+.sh-no { display: inline-grid; place-items: center; min-width: 7mm; height: 6.4mm; margin-right: 2mm; padding: 0 1mm; border: 1.2pt solid #00843d; color: #00843d; font-size: 11pt; vertical-align: .3mm; }
+.sh-no.on { background: #00843d; color: #fff; }
+
+/* 停留所の掲示 */
+.stop-name { font-size: 26pt !important; }
+.stop-top { display: grid; grid-template-columns: 106mm 1fr; gap: 5mm; align-items: start; margin-top: 2.5mm; }
+.stop-map { width: 106mm; height: 80mm; border: .6pt solid #111; background: #eee; }
+.pin-stop { display: grid; place-items: center; width: 22px !important; height: 22px !important; background: #111; color: #fff; font-weight: 700; font-size: 12px; }
+
+@media print {
+  html, body { background: #fff !important; }
+  .bar, .foot, .print-tools { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .papers { overflow: visible; padding: 0; }
+  .paper { margin: 0; border: 0; break-after: page; }
+  .paper:last-child { break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

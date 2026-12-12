@@ -152,3 +152,4 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px max(12px, env(safe-area-
   .map { height: 300px; }
   .nav a { padding: 4px 8px; }
 }
+.stop-pick select { margin-left: 8px; height: 28px; border: 0; border-bottom: 1px solid var(--rule-d); background: transparent; font-weight: 400; max-width: 12em; }

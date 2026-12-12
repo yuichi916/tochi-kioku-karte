@@ -1,6 +1,7 @@
 // ハッシュで画面を切りかえる。#/ 一覧、#/p/<id> 区間台帳。ほかの画面はここで登録する。
 import { h } from "./dom.js";
 import { renderList, renderPattern } from "./ledger.js";
+import { renderGyoro, renderShanai, renderStop } from "./print.js";
 
 const routes = [];
 export function route(pattern, render) {
@@ -21,7 +22,7 @@ async function go({ keepScroll = false } = {}) {
   }
   document.querySelectorAll(".nav a").forEach((a) => {
     const target = a.getAttribute("href").replace(/^#/, "");
-    a.toggleAttribute("aria-current", target === "/" ? path === "/" || path.startsWith("/p/") : path.startsWith(target));
+    a.toggleAttribute("aria-current", target === "/" ? path === "/" || path.startsWith("/p/") || path.startsWith("/print/") : path.startsWith(target));
   });
   for (const [re, render] of routes) {
     const m = re.exec(path);
@@ -42,6 +43,9 @@ async function go({ keepScroll = false } = {}) {
 
 route(/^\/$/, (m, view, isCurrent) => renderList(view, isCurrent));
 route(/^\/p\/([\w-]+)$/, (m, view, isCurrent) => renderPattern(view, m[1], isCurrent));
+route(/^\/print\/gyoro\/([\w-]+)$/, (m, view, isCurrent) => renderGyoro(view, m[1], isCurrent));
+route(/^\/print\/shanai\/([\w-]+)$/, (m, view, isCurrent) => renderShanai(view, m[1], isCurrent));
+route(/^\/print\/stop\/(.+)$/, (m, view, isCurrent) => renderStop(view, m[1], isCurrent));
 
 window.addEventListener("hashchange", () => go());
 window.addEventListener("kukan:settings", () => go({ keepScroll: true }));
