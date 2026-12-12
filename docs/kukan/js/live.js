@@ -1,7 +1,7 @@
 // いま走っているバス（#/live）。営業所の運行管理で、いま揺れたらどの車両が厳しい区間にいるかを見る画面。
 // とさでん交通の車両位置（GTFS-RT、CC BY 4.0、トークン不要）を 30 秒ごとに読む。タブが隠れている間は止める。
-import { segmentStatus, STATUS_LABEL } from "./calc.js";
-import { segKey } from "./edits.js";
+import { segmentStatus, STATUS_LABEL, isCheck } from "./calc.js";
+import { segKey, resolveEdit } from "./edits.js";
 import { decodeVehiclePositions, RT_URL } from "./rt.js";
 import { nearestSegment } from "./geo.js";
 import { h } from "./dom.js";
@@ -21,7 +21,7 @@ export function liveSummary(vehicles, fetchState) {
   if (!fetchState.ok) return `取得できませんでした（${t}）。前の位置を薄く出しています`;
   if (vehicles.length === 0) return `いま走っている車両はありません（${t} 時点）`;
   const count = (pred) => vehicles.filter(pred).length;
-  const late = count((v) => v.status === "late" || v.status === "nocand");
+  const late = count((v) => v.status === "late" || isCheck(v.status));
   const tight = count((v) => v.status === "tight");
   const unknown = count((v) => v.status === "unknown");
   return `${t} 時点で ${vehicles.length} 台が走っています。いま揺れたら、間に合わない区間に ${late} 台、ぎりぎりの区間に ${tight} 台`
@@ -31,12 +31,13 @@ export function liveSummary(vehicles, fetchState) {
 const MARK = {
   late: ["▲", "間に合わない"],
   nocand: ["▲", "逃げる先が見つからない"],
+  noarr: ["▲", "津波までの分が分からない"],
   tight: ["◆", "ぎりぎり"],
   ok: ["●", "余裕あり"],
   none: ["○", "浸水の想定なし"],
   unknown: ["？", "区間が分からない"],
 };
-const ORDER = ["late", "nocand", "tight", "unknown", "ok", "none"];
+const ORDER = ["late", "nocand", "noarr", "tight", "unknown", "ok", "none"];
 
 async function placeVehicles(raw, trips, settings, store) {
   const out = [];
@@ -53,7 +54,7 @@ async function placeVehicles(raw, trips, settings, store) {
       }
     }
     const status = seg === null || !pat ? "unknown"
-      : segmentStatus(pat.segments[seg], store.get(segKey(pat.id, seg))?.choice ?? 0, settings).status;
+      : segmentStatus(pat.segments[seg], resolveEdit(store.get(segKey(pat.id, seg)), pat.segments[seg]).idx, settings).status;
     out.push({ ...v, pat, seg, status });
   }
   out.sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
@@ -79,7 +80,7 @@ export async function renderLive(view, isCurrent) {
     h("div", { class: "scroll" }, h("table", { class: "ruled live" },
       h("thead", {}, h("tr", {}, h("th", {}, "判定"), h("th", {}, "系統・行き先"), h("th", {}, "いる区間"), h("th", {}, "逃げる先"), h("th", { class: "num" }, "位置の時刻"))),
       tbody)),
-    h("p", { class: "fine" }, "データ：とさでん交通 路線バス GTFS-RT 車両位置（公共交通オープンデータセンター、CC BY 4.0）を加工。位置は数十秒遅れることがあります。判定は台帳と同じ前提と直しで出しています。")));
+    h("p", { class: "fine" }, "データ：とさでん交通 路線バス GTFS-RT 車両位置（公共交通オープンデータセンター、CC BY 4.0）を加工。位置は数十秒遅れることがあります。判定は台帳と同じ前提と直しで出しています。逃げる先の方角と道のりは、区間の中で一番間に合いにくい所から測っています。")));
 
   const L = window.L;
   let map = null;
@@ -113,7 +114,7 @@ export async function renderLive(view, isCurrent) {
     tbody.replaceChildren(...vehicles.map((v) => {
       const seg = v.pat && v.seg !== null ? v.pat.segments[v.seg] : null;
       const name = (sid) => (v.pat.stops.find((x) => x.id === sid) || {}).name || sid;
-      const st = seg ? segmentStatus(seg, store.get(segKey(v.pat.id, v.seg))?.choice ?? 0, settings) : null;
+      const st = seg ? segmentStatus(seg, resolveEdit(store.get(segKey(v.pat.id, v.seg)), seg).idx, settings) : null;
       return h("tr", { class: `st-${v.status}${stale ? " stale" : ""}` },
         h("td", { class: "c-judge" }, h("b", { class: `vm vm-${v.status}` }, MARK[v.status][0]), MARK[v.status][1]),
         h("td", { class: "c-route" }, v.pat ? h("a", { href: `#/p/${v.pat.id}` }, v.pat.route_name) : "—",

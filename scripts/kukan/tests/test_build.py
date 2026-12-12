@@ -1,6 +1,8 @@
 import json
 
-from build import build
+import networkx as nx
+
+from build import build, make_is_outside
 from fixtures import DEEP, _TO_LL, ORIGIN, make_gtfs_zip, make_inundation_shp, make_muni_shp
 
 
@@ -66,8 +68,8 @@ def test_brief_and_stops_index(tmp_path):
     p = next(p for p in idx["patterns"] if p["headsign"] == "C行き")
     assert p["trips_per_day"] == {"weekday": 2, "saturday": 1, "holiday": 0}
     assert len(p["brief"]) == p["n_segments"] == 2
-    arrival, dists, run_min = p["brief"][0]
-    assert arrival in (3, 10) and dists and dists == sorted(dists) and run_min == 3.0
+    arrival, dists, run_min, wet = p["brief"][0]
+    assert arrival in (3, 10) and dists and dists == sorted(dists) and run_min == 3.0 and wet == 1
     assert p["min_arrival_min"] == 3 and p["inundated_m"] > 0
     assert idx["riders"] == {"bus": None, "tram": None}
     stops = json.loads((out / "stops.json").read_text(encoding="utf-8"))
@@ -75,3 +77,33 @@ def test_brief_and_stops_index(tmp_path):
     assert {"p": p["id"], "seg": 1} in stops["C"]["at"]  # 終点は直前の区間
     trips = json.loads((out / "trips.json").read_text(encoding="utf-8"))
     assert trips["t1"] == trips["t3"] == p["id"]
+
+
+def test_stop_sheets_are_measured_from_the_stop(tmp_path):
+    # 停留所の掲示は、停留所そのものの位置から逃げる先を探し、方角もそこから測る
+    stops = json.loads((run_build_on_fixtures(tmp_path) / "stops.json").read_text(encoding="utf-8"))
+    a = stops["A"]["sheet"]
+    assert a["depth"] == DEEP and a["arrival_min"] == 10
+    # A からは北の (0,100) と西の (-100,0) が同じ 100m。区間 A→B の一番厳しい点から測ると、もっと遠い
+    assert a["cands"][0]["kind"] == "outside" and a["cands"][0]["bearing"] in ("北", "西") and 95 <= a["cands"][0]["dist_m"] <= 105
+    # C は浸水の外だが、入ってくる区間が浸水する。C のすぐ近くの「外」を出す
+    c = stops["C"]["sheet"]
+    assert c["depth"] is None and c["cands"][0]["kind"] == "outside" and c["cands"][0]["dist_m"] < 60
+    assert "sheet" not in stops["E"]  # まわりに浸水する区間がない
+
+
+def test_outside_check_skips_bridges_and_enclosed_strips():
+    g = nx.Graph()
+    g.add_edge((0.0, 0.0), (10.0, 0.0), weight=10.0, structure=False)
+    g.add_edge((10.0, 0.0), (20.0, 0.0), weight=10.0, structure=True)
+    g.add_edge((100.0, 0.0), (110.0, 0.0), weight=10.0, structure=False)
+
+    class Inu:
+        def surrounded(self, x, y):
+            return x >= 100
+
+    ok = make_is_outside(g, {(0.0, 0.0), (20.0, 0.0), (100.0, 0.0)}, Inu())
+    assert ok((0.0, 0.0))
+    assert not ok((20.0, 0.0))    # 橋の上だけの点
+    assert not ok((100.0, 0.0))   # まわりを浸水に囲まれた細い帯
+    assert not ok((10.0, 0.0))    # そもそも浸水域の近く

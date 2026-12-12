@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 import numpy as np
@@ -65,6 +66,14 @@ class Inundation:
 
     def covers(self, x: float, y: float) -> bool:
         return len(self.tree.query(Point(x, y), predicate="intersects")) > 0
+
+    def surrounded(self, x: float, y: float, radius_m: float = 300.0, rays: int = 16, need: int = 14) -> bool:
+        """まわりを浸水に囲まれているか。rays 本の方向に radius_m の線を引き、need 本以上が浸水の面に当たれば囲まれている。
+        A40 は川の水面に面を描かないので、川筋の細い乾いた帯や、浸水の中の小さな島を「外」と取り違えないために使う。"""
+        lines = shapely.linestrings([[(x, y), (x + radius_m * math.cos(2 * math.pi * k / rays),
+                                               y + radius_m * math.sin(2 * math.pi * k / rays))] for k in range(rays)])
+        li, _ = self.tree.query(lines, predicate="intersects")
+        return len(set(li.tolist())) >= need
 
     def covers_many(self, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
         pts = shapely.points(xs, ys)

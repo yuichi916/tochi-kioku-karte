@@ -1,7 +1,7 @@
 // 印刷の3枚：行路表の添え紙（A4 縦）、車内の掲示（A4 横）、停留所の掲示（A4 縦）。
 // 長い系統は紙を何枚かに分ける。上の3つの関数は DOM に触らない（テストから読む）。
-import { segmentStatus, STATUS_LABEL } from "./calc.js";
-import { segKey } from "./edits.js";
+import { segmentStatus, STATUS_LABEL, isCheck } from "./calc.js";
+import { segKey, resolveEdit } from "./edits.js";
 import { bandStyle, lineSample, renderBand } from "./band.js";
 import { h, s } from "./dom.js";
 import { loadIndex, loadMeta, loadPattern, loadStops, getEdits } from "./data.js";
@@ -20,25 +20,20 @@ export function printFooter(meta, settings) {
     + `作成 ${ymd(new Date())}（データの作成 ${meta.built_at}）。問い合わせ：${CONTACT_URL}`;
 }
 
-export function stopRows(stopsJson, stopId, patternsById) {
-  const st = stopsJson[stopId];
-  if (!st) return [];
-  const seen = new Set();
-  const out = [];
-  for (const { p, seg } of st.at || []) {
-    if (seen.has(p) || !patternsById[p]) continue;
-    const sg = patternsById[p].segments[seg];
-    if (!sg) continue;
-    seen.add(p);
-    out.push({ pattern: patternsById[p], seg: sg });
-  }
-  return out;
+// 停留所の掲示の行。sheet は build が停留所の位置から測ったもの（停留所が浸水の外でも、まわりの区間が浸水すれば出す）
+export function stopSheetRows(sheet, settings) {
+  if (!sheet) return [];
+  const seg = { depth: sheet.depth ?? "まわりの区間が浸水", arrival_min: sheet.arrival_min, cands: sheet.cands || [] };
+  if (!seg.cands.length) return [{ k: 0, x: segmentStatus(seg, 0, settings) }];
+  return seg.cands.map((c, k) => ({ k, x: segmentStatus(seg, k, settings) }));
 }
 
+// 続けて同じ逃げる先・同じ方角になる区間をひとまとめにする（場所は位置でも見る。方角が変われば分ける）
 export function groupByPlace(segs, picks) {
   const out = [];
   segs.forEach((seg, k) => {
-    const key = picks[k] ? picks[k].id : null;
+    const c = picks[k];
+    const key = c ? `${c.kind}:${c.id}@${Number(c.lon ?? 0).toFixed(4)},${Number(c.lat ?? 0).toFixed(4)}|${c.bearing ?? ""}` : null;
     const last = out[out.length - 1];
     if (last && last.key === key) last.b = k;
     else out.push({ a: k, b: k, key, cand: picks[k] || null });
@@ -106,7 +101,14 @@ function makePager(container, { orientation, head, footer, slots = 1, slotWrap }
 }
 
 function statusesOf(pat, store, settings) {
-  return pat.segments.map((seg, i) => segmentStatus(seg, store.get(segKey(pat.id, i))?.choice ?? 0, settings));
+  return pat.segments.map((seg, i) => segmentStatus(seg, resolveEdit(store.get(segKey(pat.id, i)), seg).idx, settings));
+}
+
+// 注記。前のデータで決めた逃げる先がもう無いときは、しるしをつける
+function noteOf(store, pat, i) {
+  const ed = store.get(segKey(pat.id, i));
+  if (!ed || !ed.note) return "";
+  return resolveEdit(ed, pat.segments[i]).stale ? `［前のデータのときの注記］${ed.note}` : ed.note;
 }
 
 function terminalBand(pat, statuses, width) {
@@ -135,7 +137,7 @@ export async function renderGyoro(view, id, isCurrent) {
     ? h("header", { class: "pg-head" },
       h("p", { class: "pg-kind" }, "行路表の添え紙　津波のときの逃げる先"),
       h("h1", {}, pat.route_name, h("span", {}, hs(pat.headsign))),
-      h("p", { class: "pg-sub" }, `平日 ${entry.trips_per_day?.weekday ?? 0} 便・停留所 ${pat.stops.length}・作成 ${ymd(new Date())}`),
+      h("p", { class: "pg-sub" }, `平日 ${entry.trips_per_day?.weekday ?? 0} 便・停留所 ${pat.stops.length}・作成 ${ymd(new Date())}。方角と道のりは、区間の中で一番間に合いにくい所から測っています`),
       terminalBand(pat, st, 700))
     : h("header", { class: "pg-head cont" }, h("p", { class: "pg-kind" }, `${pat.route_name}　${hs(pat.headsign)}（続き）`));
   const slotWrap = () => {
@@ -159,7 +161,7 @@ export async function renderGyoro(view, id, isCurrent) {
     }
     const seg = pat.segments[i];
     const x = st[i];
-    const note = store.get(segKey(id, i))?.note || "";
+    const note = noteOf(store, pat, i);
     pager.add(h("tr", { class: `st-${x.status}` },
       h("td", {}, h("b", {}, `${i + 1}`), `　${name(seg.from)} → ${name(seg.to)}`),
       h("td", {}, x.cand ? `${x.cand.name}（${x.cand.bearing}・${x.cand.dist_m}m）` : "見つからない（要確認）"),
@@ -184,7 +186,7 @@ function bigBand(pat, statuses, groups, width) {
   statuses.forEach((stt, i) => {
     const b = bandStyle(stt);
     svg.append(s("line", { x1: x(i), y1: y, x2: x(i + 1), y2: y, stroke: b.stroke, "stroke-width": b.width + 1, "stroke-dasharray": b.dash,
-      "stroke-linecap": stt === "nocand" ? "round" : "butt" }));
+      "stroke-linecap": isCheck(stt) ? "round" : "butt" }));
   });
   for (let k = 0; k <= n; k++) {
     const end = k === 0 || k === n;
@@ -222,7 +224,7 @@ export async function renderShanai(view, id, isCurrent) {
   const head = (n) => h("header", { class: n === 0 ? "pg-head" : "pg-head cont" },
     h("p", { class: "pg-kind" }, n === 0 ? "このバスが走っている間に大きく揺れたら" : `${pat.route_name}　${hs(pat.headsign)}（続き）`),
     n === 0 ? h("h1", {}, pat.route_name, h("span", {}, hs(pat.headsign))) : null,
-    n === 0 ? h("p", { class: "pg-lead" }, "揺れが収まったら、運転士の案内で降りて、下の逃げる先へ歩いてください。番号は帯の区切りです。") : null,
+    n === 0 ? h("p", { class: "pg-lead" }, "揺れが収まったら、運転士の案内で降りて、下の逃げる先へ歩いてください。番号は帯の区切りです。方角は、その区切りの中で一番間に合いにくい所から見た向きです。") : null,
     bigBand(pat, st.map((x) => x.status), groups, 1040),
     h("p", { class: "pg-ends" }, h("span", {}, `${name(0)}（始発）`), h("span", {}, `${name(pat.stops.length - 1)}（終点）`)));
   const pager = makePager(papers, { orientation: "landscape", head, footer: printFooter(meta, settings), slots: 3 });
@@ -247,30 +249,13 @@ export async function renderShanai(view, id, isCurrent) {
 
 // ---------- 停留所の掲示（A4 縦） ----------
 
-// 停留所の掲示の中身（印刷と「乗る前に見ておく」の画面で同じものを使う）。stopIds は同じ停留所の標柱たち
-export async function stopSheet(stops, stopIds) {
-  const at = stopIds.flatMap((sid) => (stops[sid] && stops[sid].at) || []);
-  const ids = [...new Set(at.map((x) => x.p))];
-  const pats = await Promise.all(ids.map((pid) => loadPattern(pid)));
-  const byId = Object.fromEntries(pats.map((p) => [p.id, p]));
+// 停留所の掲示の中身（印刷と「乗る前に見ておく」の画面で同じものを使う）
+export async function stopSheet(stops, stopId) {
+  const index = await loadIndex();
+  const stop = stops[stopId];
   const settings = getSettings();
-  const store = getEdits();
-  const rows = stopRows({ here: { at } }, "here", byId).map((r) => {
-    const x = segmentStatus(r.seg, store.get(segKey(r.pattern.id, r.seg.i))?.choice ?? 0, settings);
-    return { ...r, x };
-  });
-  // 同じ逃げる先になる系統は1行にまとめる
-  const merged = [];
-  for (const r of rows) {
-    const key = r.x.status === "none" ? "none" : r.x.cand ? r.x.cand.id : "nocand";
-    const found = merged.find((m) => m.key === key);
-    const label = r.pattern.route_name || "（名前なし）";
-    if (found) {
-      if (!found.routes.includes(label)) found.routes.push(label);
-      if (r.x.margin !== null && (found.x.margin === null || r.x.margin < found.x.margin)) found.x = r.x;
-    } else merged.push({ key, routes: [label], x: r.x, seg: r.seg });
-  }
-  return { rows, merged, wet: merged.filter((m) => m.key !== "none"), settings };
+  const routes = [...new Set((stop.at || []).map(({ p }) => (index.patterns.find((e) => e.id === p) || {}).route_name).filter(Boolean))];
+  return { rows: stopSheetRows(stop.sheet, settings), routes, settings, sheet: stop.sheet || null };
 }
 
 export async function renderStop(view, stopId, isCurrent) {
@@ -280,11 +265,11 @@ export async function renderStop(view, stopId, isCurrent) {
     if (isCurrent()) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この停留所は見つかりませんでした。"), h("p", {}, h("a", { href: "#/" }, "系統の一覧へ"))));
     return null;
   }
-  const { rows, wet, settings } = await stopSheet(stops, [stopId]);
+  const { rows, routes, settings, sheet } = await stopSheet(stops, stopId);
   if (!isCurrent()) return null;
   setPageSize("portrait");
   const papers = h("div", { class: "papers" });
-  const back = rows[0] ? `#/p/${rows[0].pattern.id}` : "#/";
+  const back = stop.at && stop.at[0] ? `#/p/${stop.at[0].p}` : "#/";
   view.replaceChildren(h("div", { class: "print-wrap" }, toolbar(back, "A4 縦。停留所の標柱や待合所に貼る想定です。"), papers));
   await document.fonts.ready;
 
@@ -293,25 +278,26 @@ export async function renderStop(view, stopId, isCurrent) {
     h("p", { class: "pg-kind" }, n === 0 ? "この停留所の近くで揺れたら" : "この停留所の近くで揺れたら（続き）"),
     h("h1", { class: "stop-name" }, stop.name, h("span", {}, "停留所")),
     n === 0 ? h("div", { class: "stop-top" }, mapEl,
-      h("p", { class: "pg-lead" }, wet.length
-        ? `揺れが収まったら、下の逃げる先へ歩いてください。津波が来るまでの分は、市町村の中で一番早く津波が来る海岸の時間です。`
-        : "この停留所のまわりの区間は、浸水の想定がありません。それでも、揺れが収まったら高い所を確かめてください。")) : null);
+      h("p", { class: "pg-lead" }, sheet
+        ? `揺れが収まったら、下の逃げる先へ歩いてください。道のりと方角は、この停留所から測っています。津波が来るまでの分は、市町村の中で一番早く津波が来る海岸の時間です。`
+        : "この停留所と、前後の区間には、浸水の想定がありません。それでも、揺れが収まったら高い所を確かめてください。",
+        routes.length ? h("span", { class: "dir" }, `この停留所を通る系統：${routes.join("、")}`) : null)) : null);
   const slotWrap = () => {
     const tbody = h("tbody");
     const el = h("div", { class: "pg-slot" }, h("table", { class: "pt big" },
-      h("thead", {}, h("tr", {}, h("th", {}, "逃げる先・方角"), h("th", { class: "num" }, "道のり"), h("th", { class: "num" }, "歩いて"), h("th", { class: "num" }, "津波まで"), h("th", {}, "系統"))),
+      h("thead", {}, h("tr", {}, h("th", {}, "逃げる先・方角"), h("th", { class: "num" }, "道のり"), h("th", { class: "num" }, "歩いて"), h("th", { class: "num" }, "津波まで"), h("th", {}, "判定"))),
       tbody));
     return { el, fill: tbody };
   };
   const pager = makePager(papers, { orientation: "portrait", head, footer: printFooter(meta, settings), slotWrap });
-  wet.forEach((m, k) => {
+  rows.forEach((m, k) => {
     const c = m.x.cand;
     pager.add(h("tr", { class: `st-${m.x.status}` },
       h("td", {}, h("b", { class: "sh-no on" }, k + 1), c ? `${c.name}` : "見つからない（要確認）", c ? h("span", { class: "dir" }, `${KIND[c.kind]}・${c.bearing}へ`) : null),
       h("td", { class: "num" }, c ? `${c.dist_m}m` : "—"),
       h("td", { class: "num" }, c ? `約 ${Math.ceil(m.x.walkNormal)}分` : "—", c ? h("span", { class: "dir" }, `ゆっくり ${Math.ceil(m.x.walkSlow)}分`) : null),
-      h("td", { class: "num" }, `${m.seg.arrival_min}分`),
-      h("td", { class: "routes" }, m.routes.join("、"))));
+      h("td", { class: "num" }, sheet.arrival_min === null || sheet.arrival_min === undefined ? "—" : `${sheet.arrival_min}分`),
+      h("td", { class: "judge" }, lineSample(m.x.status, 22), STATUS_LABEL[m.x.status])));
   });
   pager.finish();
 
@@ -321,7 +307,7 @@ export async function renderStop(view, stopId, isCurrent) {
     L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { attribution: "地理院タイル", maxZoom: 18 }).addTo(map);
     const pts = [[stop.lat, stop.lon]];
     L.marker([stop.lat, stop.lon], { icon: L.divIcon({ className: "pin-stop", html: "停", iconSize: [22, 22] }) }).addTo(map);
-    wet.forEach((m, k) => {
+    rows.forEach((m, k) => {
       if (!m.x.cand) return;
       pts.push([m.x.cand.lat, m.x.cand.lon]);
       L.marker([m.x.cand.lat, m.x.cand.lon], { icon: L.divIcon({ className: `pin pin-${m.x.cand.kind} on`, html: `${k + 1}`, iconSize: [22, 22] }) }).addTo(map);

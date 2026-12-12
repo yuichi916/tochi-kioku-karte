@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Callable, Hashable
 
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Point
 from shapely.ops import substring
 
 from arrival import arrival_for
@@ -38,6 +38,25 @@ def make_finder(graph, snapper: Snapper, shelter_at: dict[Hashable, list], is_ou
         return [Candidate(c.kind, c.id, c.name, c.dist_m + off, c.x, c.y) for c in cache[key]]
 
     return find
+
+
+def cand_dicts(cands: list[Candidate], x: float, y: float) -> list[dict]:
+    """候補を JSON 用に。方角は (x, y) から測る。"""
+    return [{"kind": c.kind, "id": c.id, "name": c.name, "dist_m": int(round(c.dist_m)),
+             "bearing": bearing_label((x, y), (c.x, c.y)),
+             "lon": _ll((c.x, c.y))[0], "lat": _ll((c.x, c.y))[1]} for c in cands]
+
+
+def stop_sheet(lon: float, lat: float, shape_lonlat: list, ctx: Ctx) -> dict:
+    """停留所の掲示の中身。停留所そのものの位置から逃げる先を探し、方角もそこから測る。"""
+    x, y = to_xy([(lon, lat)])[0]
+    line = LineString(to_xy(shape_lonlat))
+    s = line.project(Point(x, y))
+    p0, p1 = line.interpolate(max(0.0, s - 5.0)), line.interpolate(min(line.length, s + 5.0))
+    cands = ctx.find_cands(x, y, (p1.x - p0.x, p1.y - p0.y))
+    muni = ctx.munis.key_at(x, y)
+    return {"depth": ctx.inundation.depth_at(x, y), "muni": muni, "arrival_min": arrival_for(muni),
+            "cands": cand_dicts(cands, x, y)}
 
 
 def _ll(p: tuple[float, float]) -> list[float]:
@@ -87,9 +106,7 @@ def build_pattern(pattern: Pattern, stops: dict[str, Stop], ctx: Ctx, step_m: fl
             seg.update({
                 "depth": w["depth"], "arrival_min": w["arrival"], "muni": w["muni"],
                 "worst": {"lon": wll[0], "lat": wll[1]},
-                "cands": [{"kind": c.kind, "id": c.id, "name": c.name, "dist_m": int(round(c.dist_m)),
-                           "bearing": bearing_label((w["x"], w["y"]), (c.x, c.y)),
-                           "lon": _ll((c.x, c.y))[0], "lat": _ll((c.x, c.y))[1]} for c in w["cands"]],
+                "cands": cand_dicts(w["cands"], w["x"], w["y"]),
             })
         segments.append(seg)
 

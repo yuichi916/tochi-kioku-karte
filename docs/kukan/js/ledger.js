@@ -1,7 +1,7 @@
 // 系統の一覧（#/）と、系統の区間台帳（#/p/<id>）。
 // 上の2つの関数（briefStatuses・ledgerSummary）は DOM に触らない。テストから読む。
-import { segmentStatus, STATUS_LABEL } from "./calc.js";
-import { segKey, applicable } from "./edits.js";
+import { segmentStatus, STATUS_LABEL, isCheck } from "./calc.js";
+import { segKey, applicable, resolveEdit } from "./edits.js";
 import { bandStyle, lineSample, renderBand } from "./band.js";
 import { h } from "./dom.js";
 import { loadIndex, loadMeta, loadPattern, getEdits } from "./data.js";
@@ -9,10 +9,11 @@ import { getSettings, setSettings, SETTING_CHOICES } from "./settings.js";
 
 // ---------- 計算（純粋な関数） ----------
 
-const briefSeg = (b) => ({ arrival_min: b[0], cands: b[1].map((d) => ({ dist_m: d })) });
+// brief：[到達時間, 候補の道のり, 走る分, 浸水するか(1/0)]。古い形（3つ）は到達時間のあるなしで浸水を見る
+const briefSeg = (b) => ({ arrival_min: b[0], cands: b[1].map((d) => ({ dist_m: d })), ...(b.length > 3 ? { depth: b[3] ? "浸水" : null } : {}) });
 
 export function briefStatuses(p, edits, settings) {
-  return p.brief.map((b, i) => segmentStatus(briefSeg(b), edits[segKey(p.id, i)]?.choice ?? 0, settings).status);
+  return p.brief.map((b, i) => segmentStatus(briefSeg(b), resolveEdit(edits[segKey(p.id, i)], briefSeg(b)).idx, settings).status);
 }
 
 export function ledgerSummary(index, edits, settings) {
@@ -22,8 +23,9 @@ export function ledgerSummary(index, edits, settings) {
   for (const p of index.patterns) {
     const r = { late: 0, tight: 0, nocand: 0, lateRunMin: 0 };
     briefStatuses(p, edits, settings).forEach((st, i) => {
-      if (st === "late" || st === "tight" || st === "nocand") r[st] += 1;
-      if (st === "late" || st === "nocand") r.lateRunMin += p.brief[i][2] ?? 0;
+      const k = isCheck(st) ? "nocand" : st; // 要確認（逃げる先・到達時間が分からない）は間に合わないと同じに数える
+      if (k === "late" || k === "tight" || k === "nocand") r[k] += 1;
+      if (k === "late" || k === "nocand") r.lateRunMin += p.brief[i][2] ?? 0;
     });
     r.lateRunMin = Math.round(r.lateRunMin * 10) / 10;
     perPattern[p.id] = r;
@@ -147,7 +149,7 @@ const GSI_ATTR = '<a href="https://maps.gsi.go.jp/development/ichiran.html" targ
 function mapStyle(status) {
   if (status === "none") return { color: "#23241f", weight: 2, dashArray: "3 5", opacity: 0.55, lineCap: "butt" };
   const st = bandStyle(status);
-  return { color: st.stroke, weight: st.width + 1, dashArray: st.dash, opacity: 0.95, lineCap: status === "nocand" ? "round" : "butt" };
+  return { color: st.stroke, weight: st.width + 1, dashArray: st.dash, opacity: 0.95, lineCap: isCheck(status) ? "round" : "butt" };
 }
 
 function dryRuns(statuses) {
@@ -175,7 +177,8 @@ export async function renderPattern(view, id, isCurrent) {
   const store = getEdits();
   const segs = pat.segments;
   const stopName = (sid) => (pat.stops.find((x) => x.id === sid) || {}).name || sid;
-  const choiceOf = (i) => store.get(segKey(id, i))?.choice ?? 0;
+  const choiceOf = (i) => resolveEdit(store.get(segKey(id, i)), segs[i]).idx;
+  const staleOf = (i) => resolveEdit(store.get(segKey(id, i)), segs[i]).stale;
   const statusAll = () => segs.map((seg, i) => segmentStatus(seg, choiceOf(i), settings));
   let st = statusAll();
   let selected = segs.findIndex((s) => s.depth !== null);
@@ -184,6 +187,9 @@ export async function renderPattern(view, id, isCurrent) {
   const bandBox = h("div", { class: "band-wrap" });
   const tbody = h("tbody");
   const msg = h("p", { class: "io-msg", role: "status" });
+  // 前のデータで決めた逃げる先が、作り直しで無くなった直し。黙って別の逃げる先にしない
+  const staleN = segs.filter((seg, i) => store.get(segKey(id, i)) && resolveEdit(store.get(segKey(id, i)), seg).stale).length;
+  if (staleN) msg.textContent = `前のデータで決めた逃げる先が見つからない直しが ${staleN} 件あります。いまは 1 番の候補で判定しています。選び直してください。`;
   const mapEl = h("div", { class: "map", id: "map" });
   let map = null;
   let lines = [];
@@ -233,7 +239,7 @@ export async function renderPattern(view, id, isCurrent) {
         h("td", {}, shortDepth(seg.depth)),
         h("td", { class: "num" }, seg.arrival_min ?? "—", h("small", {}, `分 ${seg.muni ? seg.muni.replace(/^.+郡/, "") : ""}`)),
         h("td", { class: "c-cand" }, seg.cands.length
-          ? h("select", { "aria-label": `${i + 1} の逃げる先`, onchange: (e) => { store.setChoice(key, Number(e.target.value)); st = statusAll(); refresh(); } },
+          ? h("select", { "aria-label": `${i + 1} の逃げる先`, onchange: (e) => { const k = Number(e.target.value); store.setChoice(key, k, seg.cands[k]); st = statusAll(); refresh(); } },
             seg.cands.map((c, k) => h("option", { value: k, selected: k === choiceOf(i) },
               `${k + 1}. ${c.name}（${KIND_LABEL[c.kind] || c.kind}・${c.bearing}）`)))
           : "見つからない（要確認）"),
@@ -241,8 +247,9 @@ export async function renderPattern(view, id, isCurrent) {
         h("td", { class: "num" }, cand ? `${ceilMin(s.walkNormal)}・${ceilMin(s.walkSlow)}` : "—", cand ? h("small", {}, "分") : null),
         h("td", { class: "num strong" }, s.margin === null ? "—" : signedMin(s.margin), s.margin === null ? null : h("small", {}, "分")),
         h("td", { class: "c-judge" }, lineSample(s.status), STATUS_LABEL[s.status]),
-        h("td", { class: "c-note" }, h("input", { type: "text", maxlength: 200, value: ed?.note || "", placeholder: "例：歩道橋は使わない",
-          "aria-label": `${i + 1} の注記`, onchange: (e) => store.setNote(key, e.target.value) })));
+        h("td", { class: "c-note" }, staleOf(i) && ed?.note ? h("small", { class: "stale-note" }, "前のデータのときの注記（逃げる先が変わりました）") : null,
+          h("input", { type: "text", maxlength: 200, value: ed?.note || "", placeholder: "例：歩道橋は使わない",
+            "aria-label": `${i + 1} の注記`, onchange: (e) => { store.setNote(key, e.target.value, seg.cands[choiceOf(i)]); refresh(); } })));
     });
     tbody.replaceChildren(...rows);
   }
@@ -261,7 +268,7 @@ export async function renderPattern(view, id, isCurrent) {
     L.marker([seg.worst.lat, seg.worst.lon], {
       icon: L.divIcon({ className: "pin-x", html: "×", iconSize: [18, 18] }), keyboard: false,
     }).bindTooltip("この区間でいちばん条件の悪い点").addTo(marks);
-    const chosen = choiceOf(selected) < seg.cands.length ? choiceOf(selected) : 0;
+    const chosen = choiceOf(selected);
     seg.cands.forEach((c, k) => {
       L.marker([c.lat, c.lon], {
         icon: L.divIcon({ className: `pin pin-${c.kind}${k === chosen ? " on" : ""}`, html: `${k + 1}`, iconSize: [22, 22] }),
@@ -311,7 +318,7 @@ export async function renderPattern(view, id, isCurrent) {
       h("p", { class: "form-no" }, "様式 区-2", h("span", {}, "区間台帳"), h("a", { href: "#/" }, "一覧へもどる")),
       h("h2", {}, pat.route_name || "（名前なし）", h("span", { class: "hs" }, headsignText(pat.headsign))),
       h("p", { class: "facts" }, `${FEED_LABEL[pat.feed] || ""}・平日 ${entry.trips_per_day?.weekday ?? 0} 便・停留所 ${pat.stops.length}・浸水する区間 ${wetCount} / ${segs.length}`),
-      h("p", { class: "caveat" }, "津波が来るまでの分は、市町村ごとの最短の時間です。市内で一番早く津波が来る海岸の時間で見ています。",
+      h("p", { class: "caveat" }, "津波が来るまでの分は、市町村ごとの最短の時間です。市内で一番早く津波が来る海岸の時間で見ています。方角と道のりは、区間の中で一番間に合いにくい所（地図の×）から測っています。",
         pat.shape_is_estimated ? "この系統の線は、停留所を結んだ目安です。" : ""),
       h("p", { class: "fine" }, sourceLine(meta))),
     premiseForm(settings),

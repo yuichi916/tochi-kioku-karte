@@ -117,32 +117,40 @@ export async function renderMae(view, isCurrent, stopId) {
   }
   const stop = stops[stopId];
   const ids = sameNameIds(stops, stopId);
-  const { wet, merged } = await stopSheet(stops, ids);
+  const { rows, routes, sheet } = await stopSheet(stops, stopId);
   if (!isCurrent()) return null;
   const loreBox = h("div", { class: "lore" }, h("p", { class: "fine" }, "近くの自然災害伝承碑を探しています…"));
   const mapEl = h("div", { class: "map mae-map" });
+  // 同じ名前ののりば。行き先で見分ける（のりばごとに、その場所から測った逃げる先を出す）
+  const poleLabel = (id) => {
+    const names = [...new Set((stops[id].at || []).map(({ p }) => (index.patterns.find((e) => e.id === p) || {}).headsign)
+      .filter(Boolean).map((x) => String(x).split(";").pop().replace(/（.*$/, "").trim()))].slice(0, 2);
+    return names.length ? `${names.join("・")} 方面` : "行き先の分からない";
+  };
+  const others = ids.filter((x) => x !== stopId);
 
-  const table = wet.length
+  const table = rows.length
     ? h("div", { class: "scroll" }, h("table", { class: "ruled mae" },
       h("thead", {}, h("tr", {}, h("th", {}, "逃げる先・方角"), h("th", { class: "num" }, "道のり"), h("th", { class: "num" }, "歩いて（ふつう・ゆっくり）"),
-        h("th", { class: "num" }, "津波まで"), h("th", {}, "判定"), h("th", {}, "この逃げる先になる系統"))),
-      h("tbody", {}, wet.map((m, k) => {
+        h("th", { class: "num" }, "津波まで"), h("th", {}, "判定"))),
+      h("tbody", {}, rows.map((m, k) => {
         const c = m.x.cand;
         return h("tr", { class: `st-${m.x.status}` },
           h("td", {}, h("b", { class: "sh-no on" }, k + 1), c ? c.name : "見つからない（要確認）", c ? h("span", { class: "hs" }, `${KIND[c.kind]}・${c.bearing}へ`) : null),
           h("td", { class: "num", "data-l": "道のり" }, c ? `${c.dist_m}` : "—", c ? h("small", {}, "m") : null),
           h("td", { class: "num", "data-l": "歩いて" }, c ? `${Math.ceil(m.x.walkNormal)}・${Math.ceil(m.x.walkSlow)}` : "—", c ? h("small", {}, "分") : null),
-          h("td", { class: "num", "data-l": "津波まで" }, `${m.seg.arrival_min}`, h("small", {}, "分")),
-          h("td", { class: "c-judge" }, lineSample(m.x.status), STATUS_LABEL[m.x.status]),
-          h("td", { class: "routes" }, m.routes.join("、")));
+          h("td", { class: "num", "data-l": "津波まで" }, sheet.arrival_min ?? "—", h("small", {}, "分")),
+          h("td", { class: "c-judge" }, lineSample(m.x.status), STATUS_LABEL[m.x.status]));
       }))))
-    : h("p", { class: "tally" }, merged.length ? "この停留所のまわりの区間は、浸水の想定がありません。" : "この停留所を通る系統の区間が見つかりませんでした。");
+    : h("p", { class: "tally" }, (stop.at || []).length ? "この停留所と、前後の区間には、浸水の想定がありません。" : "この停留所を通る系統の区間が見つかりませんでした。");
 
   view.replaceChildren(h("section", { class: "sheet" },
     h("header", { class: "sheet-head" },
       h("p", { class: "form-no" }, "様式 区-4", h("span", {}, "乗る前に見ておく"), h("a", { href: "#/mae" }, "ほかの停留所を探す")),
-      h("h2", {}, stop.name, h("span", { class: "hs" }, `停留所${ids.length > 1 ? `（のりば ${ids.length} か所をまとめて）` : ""}`)),
-      h("p", { class: "caveat" }, "揺れが収まったら、運転士の案内で降りて、下の逃げる先へ歩いてください。津波が来るまでの分は、市町村の中で一番早く津波が来る海岸の時間です。")),
+      h("h2", {}, stop.name, h("span", { class: "hs" }, others.length ? `停留所（${poleLabel(stopId)}ののりば）` : "停留所")),
+      h("p", { class: "caveat" }, "揺れが収まったら、運転士の案内で降りて、下の逃げる先へ歩いてください。道のりと方角は、この停留所から測っています。津波が来るまでの分は、市町村の中で一番早く津波が来る海岸の時間です。"),
+      routes.length ? h("p", { class: "fine" }, `この停留所を通る系統：${routes.join("、")}`) : null,
+      others.length ? h("p", { class: "fine" }, "同じ名前のほかののりば：", ...others.map((x, k) => [k ? "、" : "", h("a", { href: `#/mae/${encodeURIComponent(x)}` }, poleLabel(x))]).flat()) : null),
     table,
     h("div", { class: "mae-grid" }, h("div", { class: "map-row" }, mapEl),
       h("div", {}, h("p", { class: "band-t" }, "近くに残る自然災害伝承碑（2km 以内）"), loreBox)),
@@ -158,7 +166,7 @@ export async function renderMae(view, isCurrent, stopId) {
     }).addTo(map);
     const pts = [[stop.lat, stop.lon]];
     L.marker([stop.lat, stop.lon], { icon: L.divIcon({ className: "pin-stop", html: "停", iconSize: [22, 22] }) }).addTo(map);
-    wet.forEach((m, k) => {
+    rows.forEach((m, k) => {
       if (!m.x.cand) return;
       pts.push([m.x.cand.lat, m.x.cand.lon]);
       L.marker([m.x.cand.lat, m.x.cand.lon], { icon: L.divIcon({ className: `pin pin-${m.x.cand.kind} on`, html: `${k + 1}`, iconSize: [22, 22] }) })

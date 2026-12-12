@@ -2,7 +2,7 @@ import json
 
 import networkx as nx
 
-from network import Shelter, candidates, bearing_label, build_graph, load_shelters, Snapper
+from network import Shelter, candidates, bearing_label, build_graph, load_shelters, on_structure_only, Snapper
 
 
 def line_graph():
@@ -35,9 +35,9 @@ def test_bearing_label():
     assert bearing_label((0, 0), (100, -100)) == "南東"
 
 
-def _line_feature(coords, rdctg="市区町村道等", motorway=0):
+def _line_feature(coords, rdctg="市区町村道等", motorway=0, state="通常部", lv=0):
     return {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
-            "properties": {"rdCtg": rdctg, "motorway": motorway}}
+            "properties": {"rdCtg": rdctg, "motorway": motorway, "state": state, "lvOrder": lv}}
 
 
 def test_build_graph_joins_tiles_and_skips_expressway(tmp_path):
@@ -132,3 +132,23 @@ def test_snap_prefers_the_near_road_over_a_slightly_better_aligned_side_road():
     g.add_edge((0.0, 23.1), (100.0, 56.1), weight=105.3)         # 脇の道（向きのそろい 0.95、点から約 7m）
     u, v, du, dv, off = Snapper(g).nearest_edge(50.0, 32.3, heading=(1.0, 0.0))
     assert {u, v} == {(0.0, 0.0), (100.0, 64.6)}
+
+
+def test_outside_candidates_carry_their_place():
+    # 浸水想定区域の外は場所ごとに別の id（同じ id だと、紙の上で違う場所がひとまとめになる）
+    g = line_graph()
+    a = candidates(g, (0.0, 0.0), 0.0, {}, lambda n: n[0] >= 200)[0]
+    b = candidates(g, (500.0, 0.0), 0.0, {}, lambda n: n[0] <= 300)[0]
+    assert a.kind == b.kind == "outside" and a.id != b.id
+    assert a.id == candidates(g, (100.0, 0.0), 0.0, {}, lambda n: n[0] >= 200)[0].id
+
+
+def test_bridge_only_nodes_are_known(tmp_path):
+    f = tmp_path / "b.geojson"
+    f.write_text(json.dumps({"type": "FeatureCollection", "features": [
+        _line_feature([[133.530, 33.56], [133.531, 33.56]]),
+        _line_feature([[133.531, 33.56], [133.532, 33.56], [133.533, 33.56]], state="橋・高架")]}), encoding="utf-8")
+    g = build_graph([str(f)])
+    w, foot, mid, far = sorted(g.nodes)
+    assert not on_structure_only(g, w) and not on_structure_only(g, foot)   # 地面の道・橋のたもと
+    assert on_structure_only(g, mid) and on_structure_only(g, far)          # 橋の上だけ

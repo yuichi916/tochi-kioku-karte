@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { segKey, createEdits, applicable } from "../../../docs/kukan/js/edits.js";
+import { segKey, createEdits, applicable, resolveEdit } from "../../../docs/kukan/js/edits.js";
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
@@ -45,4 +45,41 @@ test("stale edits are skipped and counted", () => {
   const pats = { "bus-1": { segments: [{ cands: [{}, {}] }] } };
   const r = applicable({ "bus-1#0": { choice: 1 }, "bus-1#5": { choice: 0 }, "bus-1#0x": { choice: 0 }, "bus-9#0": { choice: 0 } }, pats);
   assert.equal(Object.keys(r.use).length, 1); assert.equal(r.skipped, 3);
+});
+
+const place = (name, lon) => ({ name, lon, lat: 33.56, dist_m: 100, kind: "shelter" });
+
+test("a choice follows its place when the candidates are reordered by a rebuild", () => {
+  const e = createEdits(mem());
+  e.setChoice("p#1", 1, place("中学校", 133.51));
+  const seg = { cands: [place("小学校", 133.50), place("病院", 133.52), place("中学校", 133.51)] };
+  assert.deepEqual(resolveEdit(e.get("p#1"), seg), { idx: 2, stale: false });
+});
+
+test("a choice whose place is gone is not silently re-pointed", () => {
+  const e = createEdits(mem());
+  e.setChoice("p#1", 1, place("中学校", 133.51));
+  const seg = { cands: [place("小学校", 133.50), place("病院", 133.52)] };
+  assert.deepEqual(resolveEdit(e.get("p#1"), seg), { idx: 0, stale: true });
+  assert.equal(applicable(e.all(), { p: { segments: [{}, seg] } }).skipped, 1);
+});
+
+test("a note remembers which place it was written for", () => {
+  const e = createEdits(mem());
+  e.setNote("p#0", "裏の階段から", place("中学校", 133.51));
+  assert.equal(resolveEdit(e.get("p#0"), { cands: [place("中学校", 133.51)] }).stale, false);
+  assert.equal(resolveEdit(e.get("p#0"), { cands: [place("病院", 133.52)] }).stale, true);
+});
+
+test("old edits without a place keep their index when it is in range", () => {
+  assert.deepEqual(resolveEdit({ choice: 1, note: "" }, { cands: [{ dist_m: 1 }, { dist_m: 2 }] }), { idx: 1, stale: false });
+  assert.deepEqual(resolveEdit(null, { cands: [] }), { idx: 0, stale: false });
+});
+
+test("an exported place survives import", () => {
+  const a = createEdits(mem());
+  a.setChoice("p#1", 0, place("中学校", 133.51));
+  const b = createEdits(mem());
+  assert.equal(b.importJSON(a.exportJSON()).ok, true);
+  assert.equal(b.get("p#1").pick.name, "中学校");
 });

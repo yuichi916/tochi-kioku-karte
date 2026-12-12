@@ -55,8 +55,11 @@ def build_graph(geojson_paths: list[str]) -> nx.Graph:
             fc = json.load(f)
         for feat in fc.get("features", []):
             geom = feat.get("geometry") or {}
-            if _is_expressway(feat.get("properties") or {}):
+            props = feat.get("properties") or {}
+            if _is_expressway(props):
                 continue
+            # 橋・高架・トンネルの部分。そこだけにある点は「浸水想定区域の外」にしない（川の上の橋など）
+            structure = props.get("state", "通常部") != "通常部" or str(props.get("lvOrder", "0")) != "0"
             parts = [geom["coordinates"]] if geom.get("type") == "LineString" else (
                 geom["coordinates"] if geom.get("type") == "MultiLineString" else [])
             for coords in parts:
@@ -66,8 +69,13 @@ def build_graph(geojson_paths: list[str]) -> nx.Graph:
                 nodes = [_key(x, y) for x, y in zip(xs, ys)]
                 for a, b in zip(nodes, nodes[1:]):
                     if a != b:
-                        g.add_edge(a, b, weight=math.dist(a, b))
+                        g.add_edge(a, b, weight=math.dist(a, b), structure=structure)
     return g
+
+
+def on_structure_only(g: nx.Graph, n: Hashable) -> bool:
+    """その点につながる道がすべて橋・高架・トンネルか（地面の道に一本でもつながれば False）。"""
+    return all(attr.get("structure", False) for attr in g[n].values())
 
 
 def load_shelters(geojson_paths: list[str]) -> list[Shelter]:
@@ -148,7 +156,7 @@ def candidates(g: nx.Graph, start, start_offset_m: float, shelter_at: dict[Hasha
             break
         done.add(n)
         if not got_outside and is_outside(n):
-            out.append(Candidate("outside", "outside", OUTSIDE_NAME, d + start_offset_m, n[0], n[1]))
+            out.append(Candidate("outside", f"o{round(n[0])}_{round(n[1])}", OUTSIDE_NAME, d + start_offset_m, n[0], n[1]))
             got_outside = True
         for s in shelter_at.get(n, []):
             if s.id not in got_shelters and len(out) < k:

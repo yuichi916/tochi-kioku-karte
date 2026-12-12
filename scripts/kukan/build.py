@@ -116,6 +116,21 @@ def _sources(feeds: list[gtfs.Feed], road_files: list[str], shelter_files: list[
     return out
 
 
+def make_is_outside(g: nx.Graph, outside: set, inu) -> "Callable":
+    """逃げる先にしてよい「浸水想定区域の外」の点か。浸水の面から離れていても、橋・高架の上だけの点と、
+    まわりを浸水に囲まれた点（川筋・浸水の中の小さな島）は除く（安全側）。結果は点ごとに覚えておく。"""
+    memo: dict = {}
+
+    def ok(n) -> bool:
+        if n not in outside:
+            return False
+        if n not in memo:
+            memo[n] = not network.on_structure_only(g, n) and not inu.surrounded(n[0], n[1])
+        return memo[n]
+
+    return ok
+
+
 def build(raw: Path, out: Path, log=print) -> dict:
     raw, out = Path(raw), Path(out)
     t0 = time.time()
@@ -130,12 +145,14 @@ def build(raw: Path, out: Path, log=print) -> dict:
         def find_cands(x, y):
             return []
     else:
-        find_cands = segments.make_finder(g, snapper, shelter_at, lambda n: n in outside)
+        find_cands = segments.make_finder(g, snapper, shelter_at, make_is_outside(g, outside, inu))
     ctx = segments.Ctx(inundation=inu, munis=munis, find_cands=find_cands)
 
     if (out / "p").exists():
         shutil.rmtree(out / "p")
     index, stops_out, trips_out = [], {}, {}
+    stop_wet: dict[str, bool] = {}   # まわり（入ってくる・出ていく区間）に浸水する区間がある停留所
+    stop_shape: dict[str, list] = {}  # 停留所を通る最初の系統の道すじ（向きを出すため）
     n_wet = n_nocand = n_noarr = 0
     for feed in feeds:
         for sid, s in feed.stops.items():
@@ -156,7 +173,8 @@ def build(raw: Path, out: Path, log=print) -> dict:
                 "inundated_m": round(sum(s["inundated_m"] for s in segs), 1),
                 "min_arrival_min": min(arrivals) if arrivals else None,
                 "shape_is_estimated": p.shape_is_estimated,
-                "brief": [[s["arrival_min"], [c["dist_m"] for c in s["cands"]], s["run_min"]] for s in segs],
+                "brief": [[s["arrival_min"], [c["dist_m"] for c in s["cands"]], s["run_min"], int(s["depth"] is not None)]
+                          for s in segs],
             })
             for k, sid in enumerate(p.stop_ids):
                 seg = min(k, len(segs) - 1)
@@ -165,12 +183,18 @@ def build(raw: Path, out: Path, log=print) -> dict:
                 ref = {"p": p.id, "seg": seg}
                 if ref not in entry["at"]:
                     entry["at"].append(ref)
+                near = [segs[j] for j in (k - 1, k) if 0 <= j < len(segs)]
+                stop_wet[sid] = stop_wet.get(sid, False) or any(x["depth"] is not None for x in near)
+                stop_shape.setdefault(sid, p.shape)
             if feed.key == "bus":
                 for t in p.trip_ids:
                     trips_out[t] = p.id
             if i % 10 == 0:
                 log(f"  {feed.key}: {i}/{len(feed.patterns)} パターン（{time.time() - t0:.0f} 秒）")
 
+    for sid, entry in stops_out.items():
+        if stop_wet.get(sid) or inu.covers(*segments.to_xy([(entry["lon"], entry["lat"])])[0]):
+            entry["sheet"] = segments.stop_sheet(entry["lon"], entry["lat"], stop_shape[sid], ctx)
     _dump(out / "index.json", {"patterns": index, "riders": {"bus": None, "tram": None}})
     _dump(out / "stops.json", stops_out)
     _dump(out / "trips.json", trips_out)

@@ -1,7 +1,7 @@
 // 路線の帯：車内の扉の上にある路線図のように、停留所を1列に並べ、区間の状態を「線の種類」で描く。
 // 色だけに頼らない（太さと破線でも分かる）。
 import { s } from "./dom.js";
-import { STATUS_LABEL } from "./calc.js";
+import { STATUS_LABEL, isCheck } from "./calc.js";
 
 const C = { green: "#00843d", shu: "#c23b2c", ink: "#23241f" };
 
@@ -10,7 +10,8 @@ export function bandStyle(status) {
     case "ok": return { stroke: C.green, width: 3, dash: null };
     case "tight": return { stroke: C.shu, width: 3, dash: "7 4" };
     case "late": return { stroke: C.shu, width: 6, dash: null };
-    case "nocand": return { stroke: C.shu, width: 6, dash: "1 7" };
+    case "nocand":
+    case "noarr": return { stroke: C.shu, width: 6, dash: "1 7" };
     default: return { stroke: C.ink, width: 1, dash: "2 3" };
   }
 }
@@ -20,7 +21,7 @@ export function lineSample(status, w = 34) {
   const st = bandStyle(status);
   return s("svg", { class: "sample", width: w, height: 10, viewBox: `0 0 ${w} 10`, "aria-hidden": "true" },
     s("line", { x1: 2, y1: 5, x2: w - 2, y2: 5, stroke: st.stroke, "stroke-width": st.width,
-      "stroke-dasharray": st.dash, "stroke-linecap": status === "nocand" ? "round" : "butt" }));
+      "stroke-dasharray": st.dash, "stroke-linecap": isCheck(status) ? "round" : "butt" }));
 }
 
 export function renderBand(pattern, statuses, opts = {}) {
@@ -54,7 +55,7 @@ export function renderBand(pattern, statuses, opts = {}) {
     }
     g.append(s("line", { x1: x(i), y1: y, x2: x(i + 1), y2: y, stroke: st.stroke, "stroke-width": compact ? Math.max(1.5, st.width * 0.6) : st.width,
       "stroke-dasharray": compact && st.dash ? st.dash.split(" ").map((v) => Math.max(1, v * 0.6)).join(" ") : st.dash,
-      "stroke-linecap": statuses[i] === "nocand" ? "round" : "butt" }));
+      "stroke-linecap": isCheck(statuses[i]) ? "round" : "butt" }));
     svg.append(g);
   }
   if (!compact) {

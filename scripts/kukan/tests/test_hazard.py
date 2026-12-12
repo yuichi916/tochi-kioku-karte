@@ -29,3 +29,15 @@ def test_municipality_key(tmp_path):
     assert m.key_at(*xy(25, 25)) == "高知市"
     assert m.key_at(*xy(75, 25)) == "安芸郡東洋町"
     assert m.key_at(*xy(5000, 5000)) is None
+
+
+def test_a_narrow_dry_strip_between_inundation_is_surrounded(tmp_path):
+    # 川筋：南北を浸水に挟まれた幅 60m の乾いた帯。A40 は川の水面に面を描かないので、ここを「外」にしない
+    sq = ((-1000, 30, 1000, 1000, SHALLOW), (-1000, -1000, 1000, -30, SHALLOW))
+    inu = Inundation(make_inundation_shp(tmp_path, squares=sq), depth_field=DEPTH_FIELD)
+    assert inu.surrounded(*xy(0, 0))
+
+
+def test_the_edge_of_dry_land_is_not_surrounded(tmp_path):
+    inu = Inundation(make_inundation_shp(tmp_path, squares=((-1000, -1000, 1000, -30, SHALLOW),)), depth_field=DEPTH_FIELD)
+    assert not inu.surrounded(*xy(0, 0))

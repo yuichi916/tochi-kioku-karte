@@ -26,3 +26,12 @@ test("segment status", () => {
 test("every status has a label", () => {
   for (const s of ["none", "nocand", "ok", "tight", "late"]) assert.ok(STATUS_LABEL[s]);
 });
+
+test("an inundated segment without an arrival time is not shown as dry", () => {
+  const seg = { depth: "2m以上 ～ 3m未満", arrival_min: null, cands: [{ dist_m: 100, name: "x" }] };
+  const r = segmentStatus(seg, 0, DEFAULTS);
+  assert.equal(r.status, "noarr");
+  assert.match(STATUS_LABEL.noarr, /要確認/);
+  assert.equal(r.cand.dist_m, 100);
+  assert.equal(segmentStatus({ depth: null, arrival_min: null, cands: [] }, 0, DEFAULTS).status, "none");
+});
