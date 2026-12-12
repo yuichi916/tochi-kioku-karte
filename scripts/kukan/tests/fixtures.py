@@ -52,3 +52,48 @@ def make_gtfs_zip(path, with_shapes=True):
         for name, text in files.items():
             z.writestr(name, "\ufeff" + text)
     return str(path)
+
+
+# ---- 浸水と市町村の小さな shapefile（EPSG:6672 の原点 ORIGIN からの m で形を決め、経緯度で書く） ----
+import shapefile  # noqa: E402
+from pyproj import Transformer  # noqa: E402
+
+_TO_XY = Transformer.from_crs(4326, 6672, always_xy=True)
+_TO_LL = Transformer.from_crs(6672, 4326, always_xy=True)
+ORIGIN = _TO_XY.transform(133.5300, 33.5600)
+SHALLOW = "0.01m以上 \uff5e 0.3m未満"
+DEEP = "2m以上 \uff5e 3m未満"
+
+
+def xy(dx, dy):
+    return (ORIGIN[0] + dx, ORIGIN[1] + dy)
+
+
+def _ring(x0, y0, x1, y1):
+    pts = [(x0, y0), (x0, y1), (x1, y1), (x1, y0), (x0, y0)]
+    return [list(_TO_LL.transform(ORIGIN[0] + x, ORIGIN[1] + y)) for x, y in pts]
+
+
+def make_inundation_shp(tmp_path, squares=((0, 0, 100, 100, SHALLOW), (50, 0, 100, 100, DEEP))):
+    base = str(tmp_path / "a40")
+    w = shapefile.Writer(base, shapeType=shapefile.POLYGON, encoding="cp932")
+    w.field("A40_001", "C", 10)
+    w.field("A40_002", "C", 2)
+    w.field("A40_003", "C", 40)
+    for x0, y0, x1, y1, label in squares:
+        w.poly([_ring(x0, y0, x1, y1)])
+        w.record("高知県", "39", label)
+    w.close()
+    return base + ".shp"
+
+
+def make_muni_shp(tmp_path, parts=((-1000, -1000, 50, 1000, "", "高知市"), (50, -1000, 1000, 1000, "安芸郡", "東洋町"))):
+    base = str(tmp_path / "n03")
+    w = shapefile.Writer(base, shapeType=shapefile.POLYGON, encoding="utf-8")
+    for name in ("N03_001", "N03_002", "N03_003", "N03_004", "N03_005", "N03_007"):
+        w.field(name, "C", 40)
+    for x0, y0, x1, y1, gun, name in parts:
+        w.poly([_ring(x0, y0, x1, y1)])
+        w.record("高知県", "", gun, name, "", "39000")
+    w.close()
+    return base + ".shp"
