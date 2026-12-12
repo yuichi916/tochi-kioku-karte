@@ -266,7 +266,7 @@ export async function renderPattern(view, id, isCurrent) {
       L.marker([c.lat, c.lon], {
         icon: L.divIcon({ className: `pin pin-${c.kind}${k === chosen ? " on" : ""}`, html: `${k + 1}`, iconSize: [22, 22] }),
         zIndexOffset: k === chosen ? 500 : 0,
-      }).bindTooltip(`${k + 1}. ${c.name}（道のり ${c.dist_m}m）`).addTo(marks);
+      }).bindTooltip(h("span", {}, `${k + 1}. ${c.name}（道のり ${c.dist_m}m）`)).addTo(marks);
     });
   }
 

@@ -153,3 +153,18 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px max(12px, env(safe-area-
   .nav a { padding: 4px 8px; }
 }
 .stop-pick select { margin-left: 8px; height: 28px; border: 0; border-bottom: 1px solid var(--rule-d); background: transparent; font-weight: 400; max-width: 12em; }
+
+/* ---------- いま走っているバス ---------- */
+.live-map { height: 440px; }
+.vmark { display: inline-flex !important; gap: 3px; align-items: center; width: auto !important; height: auto !important; white-space: nowrap; padding: 1px 5px 1px 3px;
+  background: var(--paper); border: 1px solid var(--rule-d); font-size: 11px; font-weight: 700; line-height: 1.3; transform: translate(-50%, -50%); }
+.vmark b, .vm { font-style: normal; }
+.vm { display: inline-block; width: 1.2em; text-align: center; }
+.vm-late, .vm-nocand { color: var(--shu); }
+.vmark.vm-late, .vmark.vm-nocand { border-color: var(--shu); border-width: 2px; }
+.vm-tight { color: var(--shu); }
+.vm-ok { color: var(--green); }
+.vm-none, .vm-unknown { color: var(--muted); }
+.vmark.vm-none span, .vmark.vm-ok span { font-weight: 400; }
+.stale { opacity: .4; }
+.live .c-judge .vm { margin-right: 4px; }

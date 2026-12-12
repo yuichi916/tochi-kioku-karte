@@ -2,6 +2,7 @@
 import { h } from "./dom.js";
 import { renderList, renderPattern } from "./ledger.js";
 import { renderGyoro, renderShanai, renderStop } from "./print.js";
+import { renderLive } from "./live.js";
 
 const routes = [];
 export function route(pattern, render) {
@@ -46,6 +47,7 @@ route(/^\/p\/([\w-]+)$/, (m, view, isCurrent) => renderPattern(view, m[1], isCur
 route(/^\/print\/gyoro\/([\w-]+)$/, (m, view, isCurrent) => renderGyoro(view, m[1], isCurrent));
 route(/^\/print\/shanai\/([\w-]+)$/, (m, view, isCurrent) => renderShanai(view, m[1], isCurrent));
 route(/^\/print\/stop\/(.+)$/, (m, view, isCurrent) => renderStop(view, m[1], isCurrent));
+route(/^\/live$/, (m, view, isCurrent) => renderLive(view, isCurrent));
 
 window.addEventListener("hashchange", () => go());
 window.addEventListener("kukan:settings", () => go({ keepScroll: true }));
