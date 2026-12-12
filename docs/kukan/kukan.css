@@ -1,0 +1,154 @@
+/* この区間で揺れたら — バス会社の行路表と、車内の路線の帯を手本に組む。罫線の表、明朝の見出し、色は墨・朱・避難標識の緑だけ */
+:root {
+  --desk: #e8e4da;
+  --paper: #fcfaf5;
+  --paper-2: #f4f0e6;
+  --sel: #f1e9d6;
+  --ink: #23241f;
+  --muted: #6c6a60;
+  --rule: #d6cfbf;
+  --rule-d: #3b3a34;
+  --shu: #c23b2c;
+  --green: #00843d;
+  --ai: #26466c;
+  --f-mincho: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --f-body: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--desk); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65;
+  text-wrap: pretty; word-break: auto-phrase; }
+a { color: var(--ai); text-underline-offset: 3px; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.fine { margin: 6px 0 0; font-size: .76rem; color: var(--muted); line-height: 1.6; }
+.loading { padding: 40px 20px; text-align: center; color: var(--muted); }
+small { font-size: .72em; margin-left: 1px; color: var(--muted); font-weight: 400; }
+
+/* ---------- 題字 ---------- */
+.bar { background: var(--paper); border-bottom: 1px solid var(--rule-d); box-shadow: 0 3px 0 -2px var(--paper), 0 3px 0 -1px var(--rule-d); }
+.bar-in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); }
+.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); text-decoration: none; }
+.brand-mark { width: 40px; height: 40px; flex: none; }
+.brand-t { display: block; font-family: var(--f-mincho); font-weight: 900; font-size: 1.32rem; letter-spacing: .1em; line-height: 1.2; }
+.brand-s { display: block; font-size: .72rem; color: var(--muted); letter-spacing: .04em; }
+.nav { display: flex; flex-wrap: wrap; gap: 0; }
+.nav a { padding: 6px 12px; color: var(--ink); text-decoration: none; border-left: 1px solid var(--rule); font-size: .86rem; }
+.nav a:first-child { border-left: 0; }
+.nav a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+/* ---------- 用紙 ---------- */
+main { max-width: 1240px; margin: 0 auto; padding: 18px max(12px, env(safe-area-inset-left, 0px)) 28px; }
+.sheet { background: var(--paper); border: 1px solid var(--rule-d); padding: 22px 26px 24px; }
+.sheet-head { border-bottom: 3px double var(--rule-d); padding-bottom: 12px; margin-bottom: 14px; }
+.form-no { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: .74rem; color: var(--muted); letter-spacing: .06em; }
+.form-no span { font-family: var(--f-mincho); font-weight: 700; color: var(--ink); letter-spacing: .3em; }
+.form-no a { margin-left: auto; letter-spacing: 0; }
+.sheet h2 { margin: 0; font-family: var(--f-mincho); font-weight: 900; font-size: 1.55rem; line-height: 1.35; letter-spacing: .04em; }
+.sheet h2 .hs { display: block; font-size: .95rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; margin-top: 2px; }
+.lead { margin: 8px 0 0; max-width: 44em; }
+.facts { margin: 6px 0 0; font-weight: 700; }
+.caveat { margin: 8px 0 0; padding-left: 10px; border-left: 3px solid var(--shu); max-width: 52em; }
+.tally { margin: 12px 0 0; font-family: var(--f-mincho); font-weight: 700; font-size: 1.04rem; }
+
+/* ---------- 判定の前提（欄に書き込む形） ---------- */
+.premise { display: flex; flex-wrap: wrap; align-items: stretch; margin: 4px 0 0; border: 1px solid var(--rule-d); }
+.premise-t { margin: 0; padding: 8px 12px; writing-mode: vertical-rl; font-family: var(--f-mincho); font-weight: 700; letter-spacing: .3em;
+  font-size: .82rem; border-right: 1px solid var(--rule-d); background: var(--paper-2); }
+.pf { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin: 0; padding: 8px 14px; border: 0; border-right: 1px solid var(--rule); flex: 1 1 220px; }
+.pf:last-child { border-right: 0; }
+.pf-k { font-size: .78rem; color: var(--muted); width: 100%; padding: 0; float: left; }
+.pf select { min-width: 4.2em; height: 34px; padding: 0 6px; border: 0; border-bottom: 1.5px solid var(--rule-d); background: transparent;
+  font-family: var(--f-mincho); font-weight: 700; font-size: 1.15rem; }
+.pf-u { font-weight: 700; }
+.pf-h { width: 100%; font-size: .72rem; color: var(--muted); }
+.pf-r { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; font-size: .9rem; }
+.pf-r input { accent-color: var(--ink); width: 16px; height: 16px; }
+
+/* ---------- 凡例 ---------- */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; font-size: .8rem; }
+.lg { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.sample { flex: none; }
+
+/* ---------- 罫線の表 ---------- */
+.scroll { overflow-x: auto; margin-top: 12px; border-top: 2px solid var(--rule-d); border-bottom: 2px solid var(--rule-d); }
+.ruled { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ruled th { font-family: var(--f-mincho); font-weight: 700; font-size: .76rem; text-align: left; padding: 8px 10px 6px; border-bottom: 1px solid var(--rule-d);
+  background: var(--paper-2); vertical-align: bottom; line-height: 1.35; }
+.ruled td { padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.ruled tr:last-child td { border-bottom: 0; }
+.ruled .num { text-align: right; white-space: nowrap; }
+.ruled .strong { font-weight: 700; }
+.list th:nth-child(1) { min-width: 15em; }
+.list tbody tr { cursor: pointer; }
+.list tbody tr:hover td { background: var(--paper-2); }
+.c-route a { font-weight: 700; color: var(--ink); text-decoration: none; }
+.c-route a:hover { text-decoration: underline; }
+.c-route .hs { display: block; font-size: .78rem; color: var(--muted); }
+.c-feed { font-size: .82rem; white-space: nowrap; }
+.c-band { padding-top: 4px; padding-bottom: 4px; }
+.dry-list { margin-top: 12px; font-size: .84rem; }
+.dry-list summary { cursor: pointer; color: var(--muted); }
+
+.segs { min-width: 1180px; }
+.segs td { font-size: .9rem; }
+.segs tr.wet { cursor: pointer; }
+.segs tr.sel td { background: var(--sel); }
+.segs tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--ink); }
+.segs tr.dry td { color: var(--muted); font-size: .8rem; padding-top: 4px; padding-bottom: 4px; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(35, 36, 31, .035) 6px 7px); }
+.c-seg { min-width: 14em; }
+.no { display: inline-block; min-width: 2.2em; margin-right: 6px; font-family: var(--f-mincho); font-weight: 700; color: var(--muted); }
+.segs td:nth-child(2) { white-space: nowrap; }
+.c-cand { min-width: 18em; }
+.c-cand select { max-width: 24em; width: 100%; min-width: 16em; height: 32px; border: 0; border-bottom: 1px solid var(--rule-d); background: transparent; padding: 0 2px; }
+.c-judge { white-space: nowrap; font-weight: 700; }
+.c-judge .sample { margin-right: 6px; vertical-align: middle; }
+.st-late .c-judge, .st-nocand .c-judge { color: var(--shu); }
+.st-ok .c-judge { color: var(--green); }
+.c-note input { width: 100%; min-width: 12em; height: 30px; border: 0; border-bottom: 1px dashed var(--rule-d); background: transparent; padding: 0 2px; }
+
+/* ---------- 地図と帯 ---------- */
+.map-row { margin-top: 14px; border: 1px solid var(--rule-d); }
+.map { height: 380px; background: #dcd8cf; }
+.band-head { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; justify-content: space-between; margin-top: 14px; }
+.band-t { margin: 0; font-family: var(--f-mincho); font-weight: 700; font-size: .9rem; }
+.band-head .legend { margin: 0; }
+.band-wrap { overflow-x: auto; margin-top: 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 6px 0 2px; }
+.band { display: block; }
+.band .band-seg { cursor: pointer; }
+.band .band-seg:focus-visible { outline: none; }
+.band .band-seg:focus-visible line { filter: drop-shadow(0 0 2px var(--ai)); }
+.band-name { writing-mode: vertical-rl; font-family: var(--f-body); fill: var(--ink); dominant-baseline: middle; }
+.band.compact { vertical-align: middle; }
+
+.pin { display: grid; place-items: center; width: 22px !important; height: 22px !important; border: 2px solid var(--green); background: var(--paper);
+  color: var(--green); font-weight: 700; font-size: 12px; line-height: 1; }
+.pin.pin-shelter { background: var(--green); color: #fff; }
+.pin.on { outline: 3px solid var(--ink); outline-offset: 1px; }
+.pin-x { display: grid; place-items: center; color: var(--shu); font-weight: 900; font-size: 20px; line-height: 1; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+
+/* ---------- 道具（書き出し・読み込み・印刷） ---------- */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.btn { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid var(--rule-d); background: var(--paper); color: var(--ink);
+  font-weight: 700; font-size: .88rem; text-decoration: none; cursor: pointer; border-radius: 1px; transition: background-color 150ms, transform 150ms; }
+.btn:hover { background: var(--paper-2); }
+.btn:active { transform: scale(.97); }
+.io-msg { margin: 0; font-size: .84rem; }
+
+/* ---------- 下の注記 ---------- */
+.foot { max-width: 1240px; margin: 0 auto; padding: 0 16px 32px; font-size: .74rem; color: var(--muted); }
+.foot p { margin: 4px 0; }
+
+@media (max-width: 720px) {
+  main { padding: 10px 8px 20px; }
+  .sheet { padding: 14px 12px 16px; }
+  .sheet h2 { font-size: 1.3rem; }
+  .premise-t { writing-mode: horizontal-tb; width: 100%; border-right: 0; border-bottom: 1px solid var(--rule-d); letter-spacing: .2em; padding: 4px 10px; }
+  .pf { border-right: 0; border-bottom: 1px solid var(--rule); flex-basis: 100%; }
+  .pf:last-child { border-bottom: 0; }
+  .map { height: 300px; }
+  .nav a { padding: 4px 8px; }
+}

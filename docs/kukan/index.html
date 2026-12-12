@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>この区間で揺れたら — とさでん交通 津波避難の区間台帳</title>
+<meta name="description" content="高知のとさでん交通の路線バス・路面電車について、走っている区間ごとに、近い逃げる先と津波が来るまでの残りを並べた台帳。運転士の行路表に添える紙も印刷できます。">
+<meta property="og:title" content="この区間で揺れたら">
+<meta property="og:description" content="バスが走っている区間ごとに、乗客と一緒にどこへ歩くか。とさでん交通の津波避難の区間台帳（高知）。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Old+Mincho:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="kukan.css?v=20261212a">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <a class="brand" href="#/">
+      <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+        <rect x="1" y="1" width="42" height="42" fill="#fcfaf5" stroke="#23241f" stroke-width="2"/>
+        <line x1="6" y1="22" x2="16" y2="22" stroke="#00843d" stroke-width="3"/>
+        <line x1="16" y1="22" x2="28" y2="22" stroke="#c23b2c" stroke-width="6"/>
+        <line x1="28" y1="22" x2="38" y2="22" stroke="#c23b2c" stroke-width="3" stroke-dasharray="4 2"/>
+        <circle cx="6" cy="22" r="3.2" fill="#fcfaf5" stroke="#23241f" stroke-width="1.6"/>
+        <circle cx="16" cy="22" r="2.6" fill="#fcfaf5" stroke="#23241f" stroke-width="1.4"/>
+        <circle cx="28" cy="22" r="2.6" fill="#fcfaf5" stroke="#23241f" stroke-width="1.4"/>
+        <circle cx="38" cy="22" r="3.2" fill="#fcfaf5" stroke="#23241f" stroke-width="1.6"/>
+      </svg>
+      <span>
+        <span class="brand-t">この区間で揺れたら</span>
+        <span class="brand-s">とさでん交通　津波避難の区間台帳（高知）</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="画面">
+      <a href="#/">系統の一覧</a>
+    </nav>
+  </div>
+</header>
+<main id="view" aria-live="polite"><p class="loading">読み込んでいます…</p></main>
+<footer class="foot">
+  <p>想定にもとづく準備のための目安です。実際の地震では、揺れが収まりしだい、より高い所へ逃げてください。</p>
+  <p>データ：とさでん交通 GTFS（CC BY 4.0）、国土数値情報（A40・N03）、内閣府 南海トラフ巨大地震 市町村別一覧表、国土地理院（道路中心線・指定緊急避難場所・地理院タイル）を加工して作成。</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="js/app.js?v=20261212a"></script>
+</body>
+</html>
