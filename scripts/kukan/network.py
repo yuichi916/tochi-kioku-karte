@@ -15,6 +15,8 @@ from pyproj import Transformer
 
 _TO_XY = Transformer.from_crs(4326, 6672, always_xy=True)
 OUTSIDE_NAME = "浸水想定区域の外"
+SNAP_WINDOW_M = 8.0  # バスの位置を道の線へ寄せるとき、一番近い線からこの距離までの線を比べる
+ALIGN_PENALTY_M = 20.0  # バスの向きと直角の線を、これだけ遠い線とみなす
 _DIRS = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"]
 
 
@@ -89,20 +91,52 @@ class Snapper:
         self.nodes = list(g.nodes)
         arr = np.array(self.nodes, dtype=float).reshape(-1, 2)
         self.tree = shapely.STRtree(shapely.points(arr[:, 0], arr[:, 1]))
+        self.edges = list(g.edges)
+        if self.edges:
+            ea = np.array([[u, v] for u, v in self.edges], dtype=float).reshape(-1, 2, 2)
+            self.lines = shapely.linestrings(ea)
+            self.edge_tree = shapely.STRtree(self.lines)
 
     def nearest(self, x: float, y: float) -> tuple[Hashable, float]:
         i = int(self.tree.nearest(shapely.Point(x, y)))
         n = self.nodes[i]
         return n, math.dist(n, (x, y))
 
+    def nearest_edge(self, x: float, y: float, heading: tuple[float, float] | None = None,
+                     window_m: float = SNAP_WINDOW_M) -> tuple[Hashable, Hashable, float, float, float]:
+        """点を道の線の上へ寄せる。(u, v, 寄せた所から u まで, v まで, 線までの距離) を返す。
+        heading（バスの進む向き）があれば、一番近い線から window_m 以内の線のうち、距離と向きのずれで一番近い線を選ぶ
+        （真上を横切る高架や、真下をくぐる道に寄せないため）。"""
+        pt = shapely.Point(x, y)
+        i = int(self.edge_tree.nearest(pt))
+        if heading is not None and math.hypot(*heading) > 0:
+            near = self.edge_tree.query(pt, predicate="dwithin", distance=float(self.lines[i].distance(pt)) + window_m)
+            hx, hy = heading
+            hn = math.hypot(hx, hy)
 
-def candidates(g: nx.Graph, start: Hashable, start_offset_m: float, shelter_at: dict[Hashable, list[Shelter]],
+            def align(j: int) -> float:
+                (ax, ay), (bx, by) = self.edges[j]
+                ln = math.hypot(bx - ax, by - ay) or 1.0
+                return abs((bx - ax) * hx + (by - ay) * hy) / (ln * hn)
+
+            # 線までの距離に、向きのずれを距離に直して足し、一番小さい線（直角に横切る線は ALIGN_PENALTY_M 遠いとみなす）
+            i = int(min(near, key=lambda j: float(self.lines[int(j)].distance(pt)) + ALIGN_PENALTY_M * (1.0 - align(int(j)))))
+        line = self.lines[i]
+        u, v = self.edges[i]
+        du = float(shapely.line_locate_point(line, pt))
+        return u, v, du, float(line.length) - du, float(line.distance(pt))
+
+
+def candidates(g: nx.Graph, start, start_offset_m: float, shelter_at: dict[Hashable, list[Shelter]],
                is_outside: Callable[[Hashable], bool], cutoff_m: float = 3000, k: int = 3) -> list[Candidate]:
-    """start から道にそって近い順に広げ、逃げる先を最大 k 件。浸水域の外は最初の1つだけ。"""
+    """start から道にそって近い順に広げ、逃げる先を最大 k 件。浸水域の外は最初の1つだけ。
+    start は節点1つか、{節点: そこまでの道のり} の辞書（線の途中から歩き出すとき、線の両端を渡す）。"""
     out: list[Candidate] = []
-    best = {start: 0.0}
-    heap = [(0.0, 0, start)]
-    tie = 1
+    starts = dict(start) if isinstance(start, dict) else {start: 0.0}
+    best = dict(starts)
+    heap = [(d0, i, n) for i, (n, d0) in enumerate(starts.items())]
+    heapq.heapify(heap)
+    tie = len(heap)
     done = set()
     got_outside = False
     got_shelters: set[str] = set()

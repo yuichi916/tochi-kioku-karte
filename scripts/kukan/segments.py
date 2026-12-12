@@ -26,14 +26,16 @@ class Ctx:
 
 def make_finder(graph, snapper: Snapper, shelter_at: dict[Hashable, list], is_outside: Callable[[Hashable], bool],
                 cutoff_m: float = 3000, k: int = 3) -> Callable[[float, float], list[Candidate]]:
-    """点 → 候補。近い節点ごとに結果を覚えておく（系統どうしで同じ道を通るため）。"""
-    cache: dict[Hashable, list[Candidate]] = {}
+    """点 → 候補。点は一番近い道の線の上へ寄せ、線の両端から広げる（近い節点へ寄せると、高架の下の道や
+    川向こうの道へ寄ってしまうことがある）。系統どうしで同じ道を通るので、線と 1m 刻みの位置で結果を覚えておく。"""
+    cache: dict[tuple, list[Candidate]] = {}
 
-    def find(x: float, y: float) -> list[Candidate]:
-        node, off = snapper.nearest(x, y)
-        if node not in cache:
-            cache[node] = candidates(graph, node, 0.0, shelter_at, is_outside, cutoff_m=cutoff_m, k=k)
-        return [Candidate(c.kind, c.id, c.name, c.dist_m + off, c.x, c.y) for c in cache[node]]
+    def find(x: float, y: float, heading: tuple[float, float] | None = None) -> list[Candidate]:
+        u, v, du, dv, off = snapper.nearest_edge(x, y, heading)
+        key = (u, v, round(du))
+        if key not in cache:
+            cache[key] = candidates(graph, {u: du, v: dv}, 0.0, shelter_at, is_outside, cutoff_m=cutoff_m, k=k)
+        return [Candidate(c.kind, c.id, c.name, c.dist_m + off, c.x, c.y) for c in cache[key]]
 
     return find
 
@@ -60,7 +62,8 @@ def build_pattern(pattern: Pattern, stops: dict[str, Stop], ctx: Ctx, step_m: fl
         wet_count[k] += 1
         muni = ctx.munis.key_at(x, y)
         arr = arrival_for(muni)
-        cands = ctx.find_cands(x, y)
+        p0, p1 = line.interpolate(max(0.0, s - 5.0)), line.interpolate(min(line.length, s + 5.0))
+        cands = ctx.find_cands(x, y, (p1.x - p0.x, p1.y - p0.y))
         a = arr if arr is not None else 0.0
         metric = (a - cands[0].dist_m / SPEED_NORMAL / 60.0) if cands else -math.inf
         if worst[k] is None or metric < worst[k][0]:

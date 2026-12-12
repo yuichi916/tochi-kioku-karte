@@ -74,3 +74,61 @@ def test_shelter_snap_distance_is_added():
     sh = {(300.0, 0.0): [Shelter("s0001", "中学校", "", 300.0, 40.0, snap_m=40.0)]}
     out = candidates(g, (0.0, 0.0), 0.0, sh, lambda n: False)
     assert round(out[0].dist_m) == 340
+
+
+def test_snapper_nearest_edge():
+    # 点は道の線の上へ寄せる。線の両端までの道のりと、線までの距離を返す
+    u, v, du, dv, off = Snapper(line_graph()).nearest_edge(130.0, 40.0)
+    assert {u, v} == {(100.0, 0.0), (200.0, 0.0)}
+    assert round(du if u == (100.0, 0.0) else dv) == 30 and round(dv if u == (100.0, 0.0) else du) == 70
+    assert round(off) == 40
+
+
+def test_candidates_from_two_ends_of_an_edge():
+    # 線の途中から歩き出す：両端までの分を足して、近い方から広げる
+    g = line_graph()
+    sh = {(0.0, 0.0): [Shelter("s0001", "中学校", "", 0.0, 0.0)]}
+    out = candidates(g, {(100.0, 0.0): 30.0, (200.0, 0.0): 70.0}, 0.0, sh, lambda n: n[0] >= 500)
+    assert [(c.kind, round(c.dist_m)) for c in out] == [("shelter", 130), ("outside", 370)]
+
+
+def test_finder_starts_on_the_road_the_point_is_on():
+    # 線路を越える高架の道（途中に点がない長い線）の上の点。すぐ横の地面の道の点に寄せると遠回りになる
+    from segments import make_finder
+    g = nx.Graph()
+    g.add_edge((0.0, 0.0), (300.0, 0.0), weight=300.0)          # 高架（両端だけ）
+    g.add_edge((150.0, 12.0), (150.0, 400.0), weight=388.0)     # 下の地面の道
+    g.add_edge((150.0, 400.0), (0.0, 400.0), weight=150.0)
+    g.add_edge((0.0, 400.0), (0.0, 0.0), weight=400.0)
+    find = make_finder(g, Snapper(g), {}, lambda n: n == (300.0, 0.0))
+    out = find(150.0, 2.0)
+    assert out[0].kind == "outside" and round(out[0].dist_m) == 152
+
+
+def test_finder_ignores_a_road_crossing_overhead():
+    # バスは地面の道（東西）を走る。真上を南北の高架が横切る。近い線でも、向きのそろわない頭上の高架には寄せない
+    from segments import make_finder
+    g = nx.Graph()
+    for a, b in [((0.0, 0.0), (100.0, 0.0)), ((100.0, 0.0), (200.0, 0.0)), ((200.0, 0.0), (300.0, 0.0))]:
+        g.add_edge(a, b, weight=100.0)
+    g.add_edge((100.0, -150.0), (100.0, 150.0), weight=300.0)   # 高架（両端だけ）
+    g.add_edge((100.0, 150.0), (300.0, 0.0), weight=1000.0)
+    find = make_finder(g, Snapper(g), {}, lambda n: n == (300.0, 0.0))
+    out = find(100.5, 1.5, heading=(1.0, 0.0))
+    assert round(out[0].dist_m) == 201
+
+
+def test_finder_without_heading_uses_nearest_line():
+    from segments import make_finder
+    g = line_graph()
+    find = make_finder(g, Snapper(g), {}, lambda n: n == (500.0, 0.0))
+    assert round(find(130.0, 40.0)[0].dist_m) == 410
+
+
+def test_snap_prefers_the_near_road_over_a_slightly_better_aligned_side_road():
+    # 点はバスの道の上。7m 横に、向きが少しだけよくそろった脇の道（駐車場へ入る道など）。近いバスの道を選ぶ
+    g = nx.Graph()
+    g.add_edge((0.0, 0.0), (100.0, 64.6), weight=119.0)          # バスの道（向きのそろい 0.84）
+    g.add_edge((0.0, 23.1), (100.0, 56.1), weight=105.3)         # 脇の道（向きのそろい 0.95、点から約 7m）
+    u, v, du, dv, off = Snapper(g).nearest_edge(50.0, 32.3, heading=(1.0, 0.0))
+    assert {u, v} == {(0.0, 0.0), (100.0, 64.6)}

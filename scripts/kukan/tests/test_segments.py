@@ -28,7 +28,7 @@ def fake_ctx(no_cand_x=None):
     inundation = SimpleNamespace(depth_at=lambda x, y: "D" if dx(x) < 200 - 1e-6 else None)
     munis = SimpleNamespace(key_at=lambda x, y: "高知市" if dx(x) < 100 else "安芸郡東洋町")
 
-    def find_cands(x, y):
+    def find_cands(x, y, heading=None):
         if no_cand_x is not None and abs(dx(x) - no_cand_x) < 1:
             return []
         return [Candidate("shelter", "s0001", "中学校", dx(x) + 100.0, x, y + 100.0)]
