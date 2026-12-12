@@ -3,6 +3,8 @@ import { h } from "./dom.js";
 import { renderList, renderPattern } from "./ledger.js";
 import { renderGyoro, renderShanai, renderStop } from "./print.js";
 import { renderLive } from "./live.js";
+import { renderMae } from "./mae.js";
+import { renderAbout } from "./about.js";
 
 const routes = [];
 export function route(pattern, render) {
@@ -48,6 +50,8 @@ route(/^\/print\/gyoro\/([\w-]+)$/, (m, view, isCurrent) => renderGyoro(view, m[
 route(/^\/print\/shanai\/([\w-]+)$/, (m, view, isCurrent) => renderShanai(view, m[1], isCurrent));
 route(/^\/print\/stop\/(.+)$/, (m, view, isCurrent) => renderStop(view, m[1], isCurrent));
 route(/^\/live$/, (m, view, isCurrent) => renderLive(view, isCurrent));
+route(/^\/mae(?:\/(.+))?$/, (m, view, isCurrent) => renderMae(view, isCurrent, m[1]));
+route(/^\/about$/, (m, view, isCurrent) => renderAbout(view, isCurrent));
 
 window.addEventListener("hashchange", () => go());
 window.addEventListener("kukan:settings", () => go({ keepScroll: true }));

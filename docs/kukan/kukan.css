@@ -168,3 +168,33 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px max(12px, env(safe-area-
 .vmark.vm-none span, .vmark.vm-ok span { font-weight: 400; }
 .stale { opacity: .4; }
 .live .c-judge .vm { margin-right: 4px; }
+
+/* ---------- 乗る前に見ておく ---------- */
+.finder { margin-top: 6px; }
+.find { width: 100%; max-width: 30em; height: 44px; padding: 0 4px; border: 0; border-bottom: 2px solid var(--rule-d); background: transparent;
+  font-family: var(--f-mincho); font-weight: 700; font-size: 1.2rem; }
+.found { margin: 10px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule-d); max-width: 44em; }
+.found li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--rule); }
+.found a { font-weight: 700; color: var(--ink); }
+.found .hs, .mae .hs, .lore-list .hs { font-size: .78rem; color: var(--muted); }
+.mae td .hs { display: block; }
+.mae .sh-no { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.5em; margin-right: 6px; background: var(--green); color: #fff; font-size: .82rem; }
+.mae .routes { font-size: .8rem; color: var(--muted); max-width: 22em; }
+.mae-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; align-items: start; }
+.mae-grid .map-row { margin-top: 0; }
+.mae-map { height: 320px; }
+.lore-list { margin: 6px 0 0; padding-left: 1.4em; }
+.lore-list li { padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.lore-list b { display: block; font-family: var(--f-mincho); }
+@media (max-width: 720px) { .mae-grid { grid-template-columns: 1fr; } }
+
+/* ---------- このサイトについて ---------- */
+.about-sec { margin-top: 18px; max-width: 52em; }
+.about-sec h3 { margin: 0 0 6px; font-family: var(--f-mincho); font-weight: 900; font-size: 1.12rem; border-bottom: 1px solid var(--rule-d); padding-bottom: 4px; }
+.kan { display: inline-block; min-width: 1.8em; color: var(--shu); }
+.steps, .weak, .credits { margin: 0; padding-left: 1.4em; }
+.steps li, .weak li, .credits li { margin: 4px 0; }
+.credits li { font-size: .84rem; }
+.plain { margin: 4px 0; }
+.about .scroll { margin-top: 10px; }
+.src td { font-size: .84rem; vertical-align: top; }

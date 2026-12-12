@@ -247,20 +247,15 @@ export async function renderShanai(view, id, isCurrent) {
 
 // ---------- 停留所の掲示（A4 縦） ----------
 
-export async function renderStop(view, stopId, isCurrent) {
-  const [meta, stops, index] = await Promise.all([loadMeta(), loadStops(), loadIndex()]);
-  const stop = stops[stopId];
-  if (!stop) {
-    if (isCurrent()) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この停留所は見つかりませんでした。"), h("p", {}, h("a", { href: "#/" }, "系統の一覧へ"))));
-    return null;
-  }
-  const ids = [...new Set((stop.at || []).map((x) => x.p))];
+// 停留所の掲示の中身（印刷と「乗る前に見ておく」の画面で同じものを使う）。stopIds は同じ停留所の標柱たち
+export async function stopSheet(stops, stopIds) {
+  const at = stopIds.flatMap((sid) => (stops[sid] && stops[sid].at) || []);
+  const ids = [...new Set(at.map((x) => x.p))];
   const pats = await Promise.all(ids.map((pid) => loadPattern(pid)));
-  if (!isCurrent()) return null;
   const byId = Object.fromEntries(pats.map((p) => [p.id, p]));
   const settings = getSettings();
   const store = getEdits();
-  const rows = stopRows(stops, stopId, byId).map((r) => {
+  const rows = stopRows({ here: { at } }, "here", byId).map((r) => {
     const x = segmentStatus(r.seg, store.get(segKey(r.pattern.id, r.seg.i))?.choice ?? 0, settings);
     return { ...r, x };
   });
@@ -275,7 +270,18 @@ export async function renderStop(view, stopId, isCurrent) {
       if (r.x.margin !== null && (found.x.margin === null || r.x.margin < found.x.margin)) found.x = r.x;
     } else merged.push({ key, routes: [label], x: r.x, seg: r.seg });
   }
-  const wet = merged.filter((m) => m.key !== "none");
+  return { rows, merged, wet: merged.filter((m) => m.key !== "none"), settings };
+}
+
+export async function renderStop(view, stopId, isCurrent) {
+  const [meta, stops] = await Promise.all([loadMeta(), loadStops()]);
+  const stop = stops[stopId];
+  if (!stop) {
+    if (isCurrent()) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この停留所は見つかりませんでした。"), h("p", {}, h("a", { href: "#/" }, "系統の一覧へ"))));
+    return null;
+  }
+  const { rows, wet, settings } = await stopSheet(stops, [stopId]);
+  if (!isCurrent()) return null;
   setPageSize("portrait");
   const papers = h("div", { class: "papers" });
   const back = rows[0] ? `#/p/${rows[0].pattern.id}` : "#/";
