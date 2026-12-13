@@ -24,7 +24,41 @@ export function lineSample(status, w = 34) {
       "stroke-dasharray": st.dash, "stroke-linecap": isCheck(status) ? "round" : "butt" }));
 }
 
+// slim：系統の画面の、地図の横に置く細い帯。停留所の名前の字はなし（両端の名前は画面の側で添える）
+function renderSlim(pattern, statuses, opts) {
+  const n = statuses.length;
+  const pad = 8;
+  const width = Math.max(60, opts.width || 600);
+  const step = Math.max(4, (width - pad * 2) / Math.max(1, n));
+  const w = Math.round(pad * 2 + step * n);
+  const y = 10;
+  const hgt = 20;
+  const stops = pattern.stops || [];
+  const svg = s("svg", { class: "band slim", width: w, height: hgt, viewBox: `0 0 ${w} ${hgt}`, role: "img",
+    "aria-label": `${pattern.route_name || ""} の路線の帯（左が始発）` });
+  const x = (k) => pad + step * k;
+  if (Number.isInteger(opts.selected) && opts.selected >= 0 && opts.selected < n) {
+    svg.append(s("rect", { class: "band-sel", x: x(opts.selected), y: 0, width: step, height: hgt, fill: "#d6dfeb" }));
+  }
+  for (let i = 0; i < n; i++) {
+    const st = bandStyle(statuses[i]);
+    const g = s("g", { class: "band-seg", "data-seg": i, tabindex: 0 });
+    const from = stops[i] ? stops[i].name : "";
+    const to = stops[i + 1] ? stops[i + 1].name : "";
+    g.append(s("title", {}, `${i + 1}. ${from} → ${to}：${STATUS_LABEL[statuses[i]] || ""}`));
+    g.append(s("rect", { x: x(i), y: 0, width: step, height: hgt, fill: "transparent" }));
+    g.append(s("line", { x1: x(i), y1: y, x2: x(i + 1), y2: y, stroke: st.stroke, "stroke-width": st.width,
+      "stroke-dasharray": st.dash, "stroke-linecap": isCheck(statuses[i]) ? "round" : "butt" }));
+    svg.append(g);
+  }
+  for (const k of [0, n]) {
+    svg.append(s("circle", { cx: x(k), cy: y, r: 4.5, fill: "#ffffff", stroke: "#23241f", "stroke-width": 2 }));
+  }
+  return svg;
+}
+
 export function renderBand(pattern, statuses, opts = {}) {
+  if (opts.slim && !opts.compact) return renderSlim(pattern, statuses, opts);
   const n = statuses.length;
   const compact = !!opts.compact;
   const pad = compact ? 2 : 14;

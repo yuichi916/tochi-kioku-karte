@@ -4,9 +4,10 @@ import { segmentStatus, STATUS_LABEL, isCheck } from "./calc.js";
 import { segKey, applicable, resolveEdit } from "./edits.js";
 import { bandStyle, lineSample, renderBand } from "./band.js";
 import { h } from "./dom.js";
-import { loadIndex, loadMeta, loadPattern, getEdits } from "./data.js";
+import { loadIndex, loadMeta, loadPattern, loadOverview, getEdits } from "./data.js";
 import { getSettings } from "./settings.js";
-import { premiseForm, legend } from "./chrome.js";
+import { premiseForm, legend, purposeLine, stepsGuide, routeBoard, premiseDisclosure, disclosure } from "./chrome.js";
+import { routeCode, routeName, destShort, originLabel, shareCounts } from "./overview.js";
 
 export { premiseForm, legend };
 
@@ -96,8 +97,15 @@ function dryRuns(statuses) {
 
 export async function renderPattern(view, id, isCurrent) {
   const [index, meta, pat] = await Promise.all([loadIndex(), loadMeta(), loadPattern(id)]);
+  let ov = null;
+  try {
+    ov = await loadOverview();
+  } catch {
+    ov = null; // 始発の名前がなくても、系統の画面は使える
+  }
   if (!isCurrent()) return null;
-  const entry = index.patterns.find((p) => p.id === id) || {};
+  const entry = index.patterns.find((p) => p.id === id) || { feed: pat.feed, route_name: pat.route_name, headsign: pat.headsign };
+  const info = ov?.patterns?.[id];
   const settings = getSettings();
   const store = getEdits();
   const segs = pat.segments;
@@ -106,76 +114,105 @@ export async function renderPattern(view, id, isCurrent) {
   const staleOf = (i) => resolveEdit(store.get(segKey(id, i)), segs[i]).stale;
   const statusAll = () => segs.map((seg, i) => segmentStatus(seg, choiceOf(i), settings));
   let st = statusAll();
-  let selected = segs.findIndex((s) => s.depth !== null);
-  if (selected < 0) selected = null;
+  let open = null; // 詳しい行を開いている区間（地図で選んでいる区間と同じ）
+  let printOpen = false;
 
+  const guideBox = h("div", {});
+  const tally = h("p", { class: "tally" });
+  const staleEl = h("p", { class: "notice", role: "status" });
   const bandBox = h("div", { class: "band-wrap" });
   const tbody = h("tbody");
-  const msg = h("p", { class: "io-msg", role: "status" });
-  // 前のデータで決めた逃げる先が、作り直しで無くなった直し。黙って別の逃げる先にしない
-  const staleN = segs.filter((seg, i) => store.get(segKey(id, i)) && resolveEdit(store.get(segKey(id, i)), seg).stale).length;
-  if (staleN) msg.textContent = `前のデータで決めた逃げる先が見つからない直しが ${staleN} 件あります。いまは 1 番の候補で判定しています。選び直してください。`;
-  const mapEl = h("div", { class: "map", id: "map" });
+  const ioMsg = h("p", { class: "io-msg", role: "status" });
+  const mapEl = h("div", { class: "map pat-map" });
   let map = null;
   let lines = [];
   let marks = null;
   let halo = null;
 
-  function select(i, scroll) {
-    selected = i;
+  function openRow(i, scroll) {
+    open = open === i && !scroll ? null : i;
     refresh();
-    if (scroll) {
+    if (scroll && open !== null) {
       const row = tbody.querySelector(`tr[data-seg="${i}"]`);
       if (row) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   }
 
+  function drawGuide() {
+    guideBox.replaceChildren(stepsGuide(printOpen ? 3 : 2, { patternId: id, onPrint: showPrint }));
+  }
+
+  function drawTally() {
+    const wet = st.filter((x) => x.status !== "none").length;
+    const c = shareCounts(st.map((x) => x.status));
+    tally.replaceChildren(`浸水する区間 ${wet} / ${segs.length} のうち、間に合わない `, h("b", {}, `${c.bad}`),
+      `・ぎりぎり ${c.tight}（揺れてから ${settings.prepMin} 分で歩き出すとき）`);
+    // 前のデータで決めた逃げる先が、作り直しで無くなった直し。黙って別の逃げる先にしない
+    const staleN = segs.filter((seg, i) => store.get(segKey(id, i)) && staleOf(i)).length;
+    staleEl.textContent = staleN ? `前のデータで決めた逃げる先が見つからない直しが ${staleN} 件あります。いまは 1 番の候補で判定しています。選び直してください。` : "";
+  }
+
   function drawBand() {
-    const width = Math.max(320, bandBox.clientWidth || 900);
-    const svg = renderBand(pat, st.map((x) => x.status), { width, selected });
+    const width = Math.max(240, bandBox.clientWidth || 600);
+    const svg = renderBand(pat, st.map((x) => x.status), { slim: true, width, selected: open });
     svg.querySelectorAll(".band-seg").forEach((g) => {
       const i = Number(g.dataset.seg);
-      g.addEventListener("click", () => select(i, true));
-      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(i, true); } });
+      g.addEventListener("click", () => openRow(i, true));
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openRow(i, true); } });
     });
     bandBox.replaceChildren(svg);
   }
 
+  function detailRow(i) {
+    const seg = segs[i];
+    const s = st[i];
+    const key = segKey(id, i);
+    const ed = store.get(key);
+    const item = (k, v) => [h("dt", {}, k), h("dd", {}, v)];
+    return h("tr", { class: "detail" }, h("td", { colspan: 4 },
+      h("dl", { class: "dd" },
+        item("浸水の深さ", shortDepth(seg.depth)),
+        item("津波まで", seg.arrival_min === null || seg.arrival_min === undefined ? "分からない" : `${seg.arrival_min} 分（${seg.muni ? seg.muni.replace(/^.+郡/, "") : ""}）`),
+        item("余裕", s.margin === null ? "—" : `${signedMin(s.margin)} 分`),
+        item("歩いて", s.cand ? `ふつう ${ceilMin(s.walkNormal)} 分・ゆっくり ${ceilMin(s.walkSlow)} 分（道のり ${s.cand.dist_m}m）` : "—")),
+      h("div", { class: "dd-edit" },
+        seg.cands.length ? h("label", { class: "dd-f" }, h("span", {}, "逃げる先を選ぶ"),
+          h("select", { "aria-label": `${i + 1} の逃げる先`, onchange: (e) => { const k = Number(e.target.value); store.setChoice(key, k, seg.cands[k]); st = statusAll(); refresh(); } },
+            seg.cands.map((c, k) => h("option", { value: k, selected: k === choiceOf(i) },
+              `${k + 1}. ${c.name}（${KIND_LABEL[c.kind] || c.kind}・${c.bearing}・${c.dist_m}m）`)))) : null,
+        h("label", { class: "dd-f" }, h("span", {}, "注記"),
+          staleOf(i) && ed?.note ? h("small", { class: "stale-note" }, "前のデータのときの注記です（逃げる先が変わりました）") : null,
+          h("input", { type: "text", maxlength: 200, value: ed?.note || "", placeholder: "例：歩道橋は使わない",
+            "aria-label": `${i + 1} の注記`, onchange: (e) => { store.setNote(key, e.target.value, seg.cands[choiceOf(i)]); refresh(); } })))));
+  }
+
   function drawRows() {
-    const rows = dryRuns(st.map((x) => x.status)).map((run) => {
+    const speedKey = settings.judgeSpeed === "slow" ? "walkSlow" : "walkNormal";
+    const rows = [];
+    for (const run of dryRuns(st.map((x) => x.status))) {
       if (run.dry) {
         const n = run.b - run.a + 1;
-        return h("tr", { class: "dry" },
+        rows.push(h("tr", { class: "dry" },
           h("td", { class: "c-seg" }, h("span", { class: "no" }, n > 1 ? `${run.a + 1}〜${run.b + 1}` : `${run.a + 1}`),
             `${stopName(segs[run.a].from)} → ${stopName(segs[run.b].to)}`),
-          h("td", { colspan: 8 }, n > 1 ? `浸水の想定なし（${n} 区間）` : "浸水の想定なし"));
+          h("td", { colspan: 3 }, n > 1 ? `浸水の想定なし（${n} 区間）` : "浸水の想定なし")));
+        continue;
       }
       const i = run.a;
       const seg = segs[i];
       const s = st[i];
-      const key = segKey(id, i);
-      const ed = store.get(key);
-      const cand = s.cand;
-      return h("tr", { "data-seg": i, class: `wet st-${s.status}${i === selected ? " sel" : ""}`, onclick: (e) => {
-        if (e.target.closest("select, input")) return;
-        select(i, false);
-      } },
+      const isOpen = i === open;
+      rows.push(h("tr", { "data-seg": i, class: `wet st-${s.status}${isOpen ? " sel" : ""}`, tabindex: 0, "aria-expanded": isOpen ? "true" : "false",
+        onclick: () => openRow(i, false),
+        onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openRow(i, false); } } },
         h("td", { class: "c-seg" }, h("span", { class: "no" }, `${i + 1}`), `${stopName(seg.from)} → ${stopName(seg.to)}`),
-        h("td", {}, shortDepth(seg.depth)),
-        h("td", { class: "num" }, seg.arrival_min ?? "—", h("small", {}, `分 ${seg.muni ? seg.muni.replace(/^.+郡/, "") : ""}`)),
-        h("td", { class: "c-cand" }, seg.cands.length
-          ? h("select", { "aria-label": `${i + 1} の逃げる先`, onchange: (e) => { const k = Number(e.target.value); store.setChoice(key, k, seg.cands[k]); st = statusAll(); refresh(); } },
-            seg.cands.map((c, k) => h("option", { value: k, selected: k === choiceOf(i) },
-              `${k + 1}. ${c.name}（${KIND_LABEL[c.kind] || c.kind}・${c.bearing}）`)))
+        h("td", { class: "c-cand" }, s.cand
+          ? [h("span", { class: "cn" }, s.cand.name), h("span", { class: "hs" }, `${s.cand.bearing}・${s.cand.dist_m}m`)]
           : "見つからない（要確認）"),
-        h("td", { class: "num" }, cand ? `${cand.dist_m}` : "—", cand ? h("small", {}, "m") : null),
-        h("td", { class: "num" }, cand ? `${ceilMin(s.walkNormal)}・${ceilMin(s.walkSlow)}` : "—", cand ? h("small", {}, "分") : null),
-        h("td", { class: "num strong" }, s.margin === null ? "—" : signedMin(s.margin), s.margin === null ? null : h("small", {}, "分")),
-        h("td", { class: "c-judge" }, lineSample(s.status), STATUS_LABEL[s.status]),
-        h("td", { class: "c-note" }, staleOf(i) && ed?.note ? h("small", { class: "stale-note" }, "前のデータのときの注記（逃げる先が変わりました）") : null,
-          h("input", { type: "text", maxlength: 200, value: ed?.note || "", placeholder: "例：歩道橋は使わない",
-            "aria-label": `${i + 1} の注記`, onchange: (e) => { store.setNote(key, e.target.value, seg.cands[choiceOf(i)]); refresh(); } })));
-    });
+        h("td", { class: "num" }, s.cand ? `${ceilMin(s[speedKey])}` : "—", s.cand ? h("small", {}, "分") : null),
+        h("td", { class: "c-judge" }, lineSample(s.status), STATUS_LABEL[s.status])));
+      if (isOpen) rows.push(detailRow(i));
+    }
     tbody.replaceChildren(...rows);
   }
 
@@ -184,16 +221,16 @@ export async function renderPattern(view, id, isCurrent) {
     lines.forEach((ln, i) => ln.setStyle(mapStyle(st[i].status)));
     marks.clearLayers();
     if (halo) { halo.remove(); halo = null; }
-    if (selected === null) return;
-    const seg = segs[selected];
-    halo = window.L.polyline(seg.line.map(([lon, lat]) => [lat, lon]), { color: "#23241f", weight: 16, opacity: 0.12, interactive: false }).addTo(map);
+    if (open === null) return;
+    const seg = segs[open];
+    const L = window.L;
+    halo = L.polyline(seg.line.map(([lon, lat]) => [lat, lon]), { color: "#23241f", weight: 16, opacity: 0.18, interactive: false }).addTo(map);
     halo.bringToBack();
     if (!seg.worst) return;
-    const L = window.L;
     L.marker([seg.worst.lat, seg.worst.lon], {
       icon: L.divIcon({ className: "pin-x", html: "×", iconSize: [18, 18] }), keyboard: false,
     }).bindTooltip("この区間でいちばん条件の悪い点").addTo(marks);
-    const chosen = choiceOf(selected);
+    const chosen = choiceOf(open);
     seg.cands.forEach((c, k) => {
       L.marker([c.lat, c.lon], {
         icon: L.divIcon({ className: `pin pin-${c.kind}${k === chosen ? " on" : ""}`, html: `${k + 1}`, iconSize: [22, 22] }),
@@ -203,9 +240,24 @@ export async function renderPattern(view, id, isCurrent) {
   }
 
   function refresh() {
+    drawTally();
     drawBand();
     drawRows();
     drawMap();
+  }
+
+  const printBox = h("div", { class: "print-menu", hidden: true },
+    h("a", { class: "btn", href: `#/print/gyoro/${id}` }, "行路表の添え紙"),
+    h("a", { class: "btn", href: `#/print/shanai/${id}` }, "車内の掲示"),
+    h("label", { class: "btn stop-pick" }, "停留所の掲示",
+      h("select", { "aria-label": "掲示を作る停留所", onchange: (e) => { if (e.target.value) location.hash = `#/print/stop/${e.target.value}`; } },
+        h("option", { value: "" }, "選ぶ…"), pat.stops.map((x) => h("option", { value: x.id }, x.name)))));
+
+  function showPrint() {
+    printOpen = true;
+    printBox.hidden = false;
+    drawGuide();
+    printBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   async function onImport(e) {
@@ -214,11 +266,11 @@ export async function renderPattern(view, id, isCurrent) {
     if (!file) return;
     const res = store.importJSON(await file.text());
     if (!res.ok) {
-      msg.textContent = res.error;
+      ioMsg.textContent = res.error;
       return;
     }
     const { skipped } = applicable(store.all(), patternsFromIndex(index));
-    msg.textContent = `${res.count} 件の直しを取り込みました。` + (skipped ? `このデータにない区間の直し ${skipped} 件は使っていません。` : "");
+    ioMsg.textContent = `${res.count} 件の直しを取り込みました。` + (skipped ? `このデータにない区間の直し ${skipped} 件は使っていません。` : "");
     st = statusAll();
     refresh();
   }
@@ -232,53 +284,65 @@ export async function renderPattern(view, id, isCurrent) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    msg.textContent = "直しをファイルに書き出しました。ほかの端末では「直しを読み込む」で取り込めます。";
+    ioMsg.textContent = "直しをファイルに書き出しました。ほかの端末では「直しを読み込む」で取り込めます。";
   }
 
-  const wetCount = segs.filter((s) => s.depth !== null).length;
   const fileInput = h("input", { type: "file", accept: ".json,application/json", class: "vh", id: "naoshi-file", onchange: onImport });
+  const first = pat.stops[0]?.name || "";
+  const last = pat.stops[pat.stops.length - 1]?.name || "";
 
-  view.replaceChildren(h("section", { class: "sheet" },
-    h("header", { class: "sheet-head" },
-      h("p", { class: "form-no" }, "様式 区-2", h("span", {}, "区間台帳"), h("a", { href: "#/" }, "一覧へもどる")),
-      h("h2", {}, pat.route_name || "（名前なし）", h("span", { class: "hs" }, headsignText(pat.headsign))),
-      h("p", { class: "facts" }, `${FEED_LABEL[pat.feed] || ""}・平日 ${entry.trips_per_day?.weekday ?? 0} 便・停留所 ${pat.stops.length}・浸水する区間 ${wetCount} / ${segs.length}`),
-      h("p", { class: "caveat" }, "津波が来るまでの分は、市町村ごとの最短の時間です。市内で一番早く津波が来る海岸の時間で見ています。方角と道のりは、区間の中で一番間に合いにくい所（地図の×）から測っています。",
-        pat.shape_is_estimated ? "この系統の線は、停留所を結んだ目安です。" : ""),
-      h("p", { class: "fine" }, sourceLine(meta))),
-    premiseForm(settings),
-    h("div", { class: "map-row" }, mapEl),
-    h("div", { class: "band-head" }, h("p", { class: "band-t" }, "路線の帯（左が始発）"), legend()),
-    bandBox,
-    h("div", { class: "tools" },
-      h("a", { class: "btn", href: `#/print/gyoro/${id}` }, "行路表の添え紙"),
-      h("a", { class: "btn", href: `#/print/shanai/${id}` }, "車内の掲示"),
-      h("label", { class: "btn stop-pick" }, "停留所の掲示",
-        h("select", { "aria-label": "掲示を作る停留所", onchange: (e) => { if (e.target.value) location.hash = `#/print/stop/${e.target.value}`; } },
-          h("option", { value: "" }, "選ぶ…"), pat.stops.map((x) => h("option", { value: x.id }, x.name)))),
-      h("button", { type: "button", class: "btn", onclick: onExport }, "直しを書き出す"),
-      h("label", { class: "btn", for: "naoshi-file" }, "直しを読み込む"), fileInput, msg),
-    h("div", { class: "scroll" }, h("table", { class: "ruled segs" },
-      h("thead", {}, h("tr", {},
-        h("th", {}, "区間"), h("th", {}, "浸水の深さ"), h("th", { class: "num" }, "津波まで"), h("th", {}, "逃げる先"),
-        h("th", { class: "num" }, "道のり"), h("th", { class: "num" }, "歩いて（ふつう・ゆっくり）"),
-        h("th", { class: "num" }, "余裕"), h("th", {}, "判定"), h("th", {}, "注記"))),
-      tbody)),
-    h("p", { class: "fine" }, "歩く時間は、道のり÷速さで出した目安です。余裕＝津波まで−（揺れてから歩き出すまで＋歩く時間）。逃げる先は国土地理院の指定緊急避難場所（津波）と浸水想定区域の外です。最新の指定は市町村に確かめてください。")));
+  drawGuide();
+  view.replaceChildren(h("section", { class: "pattern" },
+    h("a", { class: "back", href: "#/" }, "← 地図へもどる"),
+    purposeLine(),
+    guideBox,
+    routeBoard({ code: routeCode(entry), name: routeName(entry, info), dest: destShort(entry), origin: originLabel(info) }),
+    tally,
+    premiseDisclosure(settings),
+    staleEl,
+    h("div", { class: "pat-grid" },
+      h("div", { class: "pat-mapcol" }, h("div", { class: "map-row" }, mapEl)),
+      h("div", { class: "pat-main" },
+        h("div", { class: "band-ends" }, h("span", {}, first), h("span", {}, last)),
+        bandBox,
+        h("div", { class: "scroll" }, h("table", { class: "ruled segs4" },
+          h("thead", {}, h("tr", {},
+            h("th", {}, "区間"), h("th", {}, "逃げる先"),
+            h("th", { class: "num" }, settings.judgeSpeed === "slow" ? "歩いて（ゆっくり）" : "歩いて"), h("th", {}, "判定"))),
+          tbody)),
+        h("p", { class: "fine" }, "行を押すと、逃げる先を選び直したり、注記を書いたりできます。"),
+        h("div", { class: "tools" }, h("button", { type: "button", class: "btn primary", onclick: showPrint }, "③ 紙にする")),
+        printBox,
+        disclosure("直しを保存・読み込む", h("div", { class: "tools io" },
+          h("button", { type: "button", class: "btn", onclick: onExport }, "直しを書き出す"),
+          h("label", { class: "btn", for: "naoshi-file" }, "直しを読み込む"), fileInput, ioMsg), { key: "io" }),
+        disclosure("この判定について", [
+          h("p", { class: "plain" }, `${FEED_LABEL[pat.feed] || ""}・平日 ${entry.trips_per_day?.weekday ?? 0} 便・停留所 ${pat.stops.length}。`),
+          h("p", { class: "plain" }, "津波が来るまでの分は、市町村ごとの最短の時間です。市内で一番早く津波が来る海岸の時間で見ています。方角と道のりは、区間の中で一番間に合いにくい所（地図の×）から測っています。",
+            pat.shape_is_estimated ? "この系統の線は、停留所を結んだ目安です。" : ""),
+          h("p", { class: "plain" }, "歩く時間は、道のり÷速さで出した目安です。余裕＝津波まで−（揺れてから歩き出すまで＋歩く時間）。逃げる先は国土地理院の指定緊急避難場所（津波）と浸水想定区域の外です。最新の指定は市町村に確かめてください。"),
+          h("p", { class: "fine" }, sourceLine(meta))], { key: "about-judge" })))));
 
   if (window.L) {
     const L = window.L;
     map = L.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.5 });
     L.tileLayer(PALE, { attribution: GSI_ATTR, maxZoom: 18, minZoom: 8 }).addTo(map);
     lines = segs.map((seg, i) => L.polyline(seg.line.map(([lon, lat]) => [lat, lon]), mapStyle(st[i].status))
-      .on("click", () => select(i, true)).addTo(map));
+      .on("click", () => openRow(i, true)).addTo(map));
     marks = L.layerGroup().addTo(map);
+    const Legend = L.Control.extend({ onAdd() {
+      const el = legend();
+      el.classList.add("map-legend");
+      L.DomEvent.disableClickPropagation(el);
+      return el;
+    } });
+    new Legend({ position: "bottomleft" }).addTo(map);
     if (lines.length) map.fitBounds(L.featureGroup(lines).getBounds(), { padding: [18, 18] });
   } else {
-    mapEl.replaceChildren(h("p", { class: "fine" }, "地図を読み込めませんでした。表と路線の帯は使えます。"));
+    mapEl.replaceChildren(h("p", { class: "map-msg" }, "地図を読み込めませんでした。表と路線の帯は使えます。"));
   }
   refresh();
-  const onResize = () => drawBand();
+  const onResize = () => { drawBand(); if (map) map.invalidateSize(); };
   window.addEventListener("resize", onResize);
   return () => {
     window.removeEventListener("resize", onResize);
