@@ -5,7 +5,10 @@ import { segKey, applicable, resolveEdit } from "./edits.js";
 import { bandStyle, lineSample, renderBand } from "./band.js";
 import { h } from "./dom.js";
 import { loadIndex, loadMeta, loadPattern, getEdits } from "./data.js";
-import { getSettings, setSettings, SETTING_CHOICES } from "./settings.js";
+import { getSettings } from "./settings.js";
+import { premiseForm, legend } from "./chrome.js";
+
+export { premiseForm, legend };
 
 // ---------- 計算（純粋な関数） ----------
 
@@ -61,31 +64,6 @@ function sourceLine(meta) {
   const shel = find("指定緊急避難場所");
   const gtfs = meta.sources.filter((x) => x.name.includes("GTFS")).map((x) => `${x.name.replace("とさでん交通 ", "")}（${x.version}）`);
   return `浸水の深さ：${a40 ? a40.version : "—"}。避難場所：${shel ? shel.version : "—"}。時刻表：${gtfs.join("・")}。`;
-}
-
-export function premiseForm(settings) {
-  const sel = (key, label, unit, help) => h("label", { class: "pf" },
-    h("span", { class: "pf-k" }, label),
-    h("select", { onchange: (e) => setSettings({ [key]: Number(e.target.value) }) },
-      SETTING_CHOICES[key].map((v) => h("option", { value: v, selected: v === settings[key] }, `${v}`))),
-    h("span", { class: "pf-u" }, unit),
-    help ? h("span", { class: "pf-h" }, help) : null);
-  const speed = h("fieldset", { class: "pf" },
-    h("legend", { class: "pf-k" }, "判定に使う速さ"),
-    [["normal", "ふつう 1.0m/秒"], ["slow", "ゆっくり 0.5m/秒（高齢の人・車いす）"]].map(([v, t]) =>
-      h("label", { class: "pf-r" },
-        h("input", { type: "radio", name: "judgeSpeed", value: v, checked: settings.judgeSpeed === v,
-          onchange: () => setSettings({ judgeSpeed: v }) }), t)));
-  return h("form", { class: "premise", onsubmit: (e) => e.preventDefault() },
-    h("p", { class: "premise-t" }, "判定の前提"),
-    sel("prepMin", "揺れてから歩き出すまで", "分", "揺れが収まるのを待ち、扉を開けて声をかける時間"),
-    speed,
-    sel("okMin", "「余裕あり」とする残り", "分以上", null));
-}
-
-export function legend() {
-  return h("p", { class: "legend" },
-    ["late", "nocand", "tight", "ok", "none"].map((st) => h("span", { class: "lg" }, lineSample(st), STATUS_LABEL[st])));
 }
 
 // ---------- 系統の一覧 ----------

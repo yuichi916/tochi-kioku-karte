@@ -25,7 +25,7 @@ async function go({ keepScroll = false } = {}) {
   }
   document.querySelectorAll(".nav a").forEach((a) => {
     const target = a.getAttribute("href").replace(/^#/, "");
-    a.toggleAttribute("aria-current", target === "/" ? path === "/" || path.startsWith("/p/") || path.startsWith("/print/") : path.startsWith(target));
+    a.toggleAttribute("aria-current", target === "/" ? path === "/" || path.startsWith("/p/") || path.startsWith("/print/") || path.startsWith("/mae") : path.startsWith(target));
   });
   for (const [re, render] of routes) {
     const m = re.exec(path);
@@ -41,7 +41,7 @@ async function go({ keepScroll = false } = {}) {
     if (mine === renderSeq) window.scrollTo(0, keepScroll ? y : 0);
     return;
   }
-  view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この画面はありません。"), h("p", {}, h("a", { href: "#/" }, "系統の一覧へ"))));
+  view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この画面はありません。"), h("p", {}, h("a", { href: "#/" }, "地図へもどる"))));
 }
 
 route(/^\/$/, (m, view, isCurrent) => renderList(view, isCurrent));
