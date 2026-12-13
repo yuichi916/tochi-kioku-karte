@@ -184,15 +184,11 @@ main { max-width: 1280px; margin: 0 auto; padding: 14px max(16px, env(safe-area-
 .foot { max-width: 1280px; margin: 0 auto; padding: 14px 16px 32px; font-size: .74rem; color: var(--muted); border-top: 1px solid var(--rule); }
 .foot p { margin: 4px 0; }
 
-/* ---------- 前の組みの名前（Task 6 でなくす。それまでの見た目） ---------- */
-.sheet { background: none; border: 0; padding: 0; }
-.sheet-head { margin-bottom: 12px; }
-.form-no { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: .76rem; color: var(--muted); }
-.form-no a { margin-left: auto; }
-.sheet h2 { margin: 0; font-size: 1.5rem; line-height: 1.35; }
-.sheet h2 .hs { display: block; font-size: .95rem; color: var(--muted); margin-top: 2px; }
-.facts { margin: 6px 0 0; font-weight: 700; }
-.caveat { margin: 8px 0 0; max-width: 52em; }
+/* ---------- 停留所の画面の上の行 ---------- */
+.back-row { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; margin: 0 0 4px; font-size: .88rem; }
+.back-row .back { margin: 0; }
+.mae-page .route-board { margin-top: 6px; }
+.mae-page .lead { font-weight: 700; }
 
 /* ---------- いま走っているバス ---------- */
 .live-map { height: 440px; }
@@ -208,6 +204,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 14px max(16px, env(safe-area-
 .vmark.vm-none span, .vmark.vm-ok span { font-weight: 400; }
 .stale { opacity: .4; }
 .live .c-judge .vm { margin-right: 4px; }
+.live-page .tally { margin-top: 0; }
 
 /* ---------- 停留所 ---------- */
 .finder { margin-top: 6px; }
@@ -227,8 +224,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 14px max(16px, env(safe-area-
 
 /* ---------- このサイトについて ---------- */
 .about-sec { margin-top: 18px; max-width: 52em; }
-.about-sec h3 { margin: 0 0 6px; font-size: 1.1rem; border-bottom: 2px solid var(--ink); padding-bottom: 4px; }
-.kan { display: inline-block; min-width: 1.8em; color: var(--shu); }
+.about-sec h2 { margin: 0 0 6px; font-size: 1.1rem; border-bottom: 2px solid var(--ink); padding-bottom: 4px; }
 .steps, .weak, .credits { margin: 0; padding-left: 1.4em; }
 .steps li, .weak li, .credits li { margin: 4px 0; }
 .credits li { font-size: .84rem; }

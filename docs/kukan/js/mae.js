@@ -6,6 +6,7 @@ import { lineSample } from "./band.js";
 import { distanceToLine } from "./geo.js";
 import { loadStops, loadIndex } from "./data.js";
 import { stopSheet } from "./print.js";
+import { pageHead, routeBoard, disclosure } from "./chrome.js";
 
 const KIND = { shelter: "避難場所", outside: "浸水想定区域の外" };
 const NEAR_M = 500; // 同じ名前の標柱をひとまとめにする距離
@@ -106,12 +107,10 @@ function searchBox(stops, index, initial) {
 export async function renderMae(view, isCurrent, stopId) {
   const [stops, index] = await Promise.all([loadStops(), loadIndex()]);
   if (!isCurrent()) return null;
-  const head = h("header", { class: "sheet-head" },
-    h("p", { class: "form-no" }, "様式 区-4", h("span", {}, "乗る前に見ておく")),
-    h("h2", {}, "よく使う停留所の近くで揺れたら"),
-    h("p", { class: "lead" }, "いつも乗り降りする停留所の名前を入れてください。その近くを走っているときに揺れたら、どこへ歩くかが出ます。"));
+  const head = [h("a", { class: "back", href: "#/" }, "← 地図へもどる"),
+    pageHead("停留所を探す", "停留所の名前を入れてください。その近くで揺れたら、どこへ歩くかが出ます。")];
   if (!stopId || !stops[stopId]) {
-    view.replaceChildren(h("section", { class: "sheet" }, head, searchBox(stops, index, ""),
+    view.replaceChildren(h("section", { class: "mae-page" }, head, searchBox(stops, index, ""),
       stopId ? h("p", { class: "fine" }, "その停留所は見つかりませんでした。") : null));
     return null;
   }
@@ -144,14 +143,14 @@ export async function renderMae(view, isCurrent, stopId) {
       }))))
     : h("p", { class: "tally" }, (stop.at || []).length ? "この停留所と、前後の区間には、浸水の想定がありません。" : "この停留所を通る系統の区間が見つかりませんでした。");
 
-  view.replaceChildren(h("section", { class: "sheet" },
-    h("header", { class: "sheet-head" },
-      h("p", { class: "form-no" }, "様式 区-4", h("span", {}, "乗る前に見ておく"), h("a", { href: "#/mae" }, "ほかの停留所を探す")),
-      h("h2", {}, stop.name, h("span", { class: "hs" }, others.length ? `停留所（${poleLabel(stopId)}ののりば）` : "停留所")),
-      h("p", { class: "caveat" }, "揺れが収まったら、運転士の案内で降りて、下の逃げる先へ歩いてください。道のりと方角は、この停留所から測っています。津波が来るまでの分は、市町村の中で一番早く津波が来る海岸の時間です。"),
-      routes.length ? h("p", { class: "fine" }, `この停留所を通る系統：${routes.join("、")}`) : null,
-      others.length ? h("p", { class: "fine" }, "同じ名前のほかののりば：", ...others.map((x, k) => [k ? "、" : "", h("a", { href: `#/mae/${encodeURIComponent(x)}` }, poleLabel(x))]).flat()) : null),
+  view.replaceChildren(h("section", { class: "mae-page" },
+    h("p", { class: "back-row" }, h("a", { class: "back", href: "#/" }, "← 地図へもどる"), h("a", { href: "#/mae" }, "ほかの停留所を探す")),
+    routeBoard({ code: "停", name: stop.name, dest: "", origin: others.length ? `${poleLabel(stopId)}ののりば` : "" }),
+    h("p", { class: "lead" }, "揺れが収まったら、運転士の案内で降りて、下の逃げる先へ歩いてください。"),
+    routes.length ? h("p", { class: "fine" }, `この停留所を通る系統：${routes.join("、")}`) : null,
+    others.length ? h("p", { class: "fine" }, "同じ名前のほかののりば：", ...others.map((x, k) => [k ? "、" : "", h("a", { href: `#/mae/${encodeURIComponent(x)}` }, poleLabel(x))]).flat()) : null,
     table,
+    disclosure("測り方について", h("p", { class: "plain" }, "道のりと方角は、この停留所から測っています。津波が来るまでの分は、市町村の中で一番早く津波が来る海岸の時間です。"), { key: "mae-about" }),
     h("div", { class: "mae-grid" }, h("div", { class: "map-row" }, mapEl),
       h("div", {}, h("p", { class: "band-t" }, "近くに残る自然災害伝承碑（2km 以内）"), loreBox)),
     h("div", { class: "tools" }, h("a", { class: "btn", href: `#/print/stop/${stopId}` }, "この停留所の掲示を印刷する")),

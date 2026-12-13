@@ -37,12 +37,12 @@ async function go({ keepScroll = false } = {}) {
       else if (typeof done === "function") done();
     } catch (e) {
       console.error(e);
-      if (mine === renderSeq) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "読み込めませんでした。"), h("p", { class: "fine" }, String(e.message || e))));
+      if (mine === renderSeq) view.replaceChildren(h("section", {}, h("p", {}, "読み込めませんでした。"), h("p", { class: "fine" }, String(e.message || e))));
     }
     if (mine === renderSeq) window.scrollTo(0, keepScroll ? y : 0);
     return;
   }
-  view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この画面はありません。"), h("p", {}, h("a", { href: "#/" }, "地図へもどる"))));
+  view.replaceChildren(h("section", {}, h("p", {}, "この画面はありません。"), h("p", {}, h("a", { href: "#/" }, "地図へもどる"))));
 }
 
 route(/^\/$/, (m, view, isCurrent) => renderHome(view, isCurrent));

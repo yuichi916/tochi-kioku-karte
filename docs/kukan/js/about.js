@@ -2,6 +2,7 @@
 import { h } from "./dom.js";
 import { loadMeta } from "./data.js";
 import { CONTACT_URL } from "./print.js";
+import { pageHead } from "./chrome.js";
 
 const CC_BY = "https://creativecommons.org/licenses/by/4.0/deed.ja";
 
@@ -15,7 +16,7 @@ const RUNTIME_SOURCES = [
     url: "https://maps.gsi.go.jp/development/ichiran.html" },
 ];
 
-const sec = (no, title, ...body) => h("section", { class: "about-sec" }, h("h3", {}, h("span", { class: "kan" }, no), title), ...body);
+const sec = (title, ...body) => h("section", { class: "about-sec" }, h("h2", {}, title), ...body);
 
 export async function renderAbout(view, isCurrent) {
   const meta = await loadMeta();
@@ -24,13 +25,10 @@ export async function renderAbout(view, isCurrent) {
   const gtfsCredit = (what) => h("li", {}, `この作品は、以下の著作物を改変して利用しています。とさでん交通株式会社、${what}、クリエイティブ・コモンズ・ライセンス 表示4.0国際（`,
     h("a", { href: CC_BY, target: "_blank", rel: "noopener" }, CC_BY), "）");
 
-  view.replaceChildren(h("section", { class: "sheet about" },
-    h("header", { class: "sheet-head" },
-      h("p", { class: "form-no" }, "様式 区-5", h("span", {}, "このサイトについて")),
-      h("h2", {}, "この台帳の作り方と、弱いところ"),
-      h("p", { class: "lead" }, "バス会社と運転士の方が、揺れたときに乗客と一緒にどこへ歩くかを、ふだんから決めておくための台帳です。路線ごとの紙（行路表の添え紙・車内の掲示・停留所の掲示）にして使うことを考えています。")),
+  view.replaceChildren(h("section", { class: "about" },
+    pageHead("このサイトについて", "バス会社と運転士の方が、揺れたときに乗客と一緒にどこへ歩くかを、ふだんから決めておくための台帳です。路線ごとの紙（行路表の添え紙・車内の掲示・停留所の掲示）にして使うことを考えています。"),
 
-    sec("一", "この台帳でしていること",
+    sec("この台帳でしていること",
       h("ol", { class: "steps" },
         h("li", {}, "とさでん交通の路線バス・路面電車の時刻表（GTFS）から、系統ごとの道すじと停留所の並びを取り出し、停留所と停留所のあいだを1つの「区間」にしました。"),
         h("li", {}, "区間の線を 25m ごとの点に分け、国土数値情報の津波浸水想定（A40）で浸水の深さを、行政区域（N03）で市町村を調べます。"),
@@ -38,7 +36,7 @@ export async function renderAbout(view, isCurrent) {
         h("li", {}, "区間の中で、津波が来るまでの分から歩く時間を引いた残りが一番少ない点を選び、その区間を代表させます。"),
         h("li", {}, "余裕＝津波が来るまでの分−（揺れてから歩き出すまで＋歩く時間）。歩く速さは、ふつう 1.0m/秒、ゆっくり（高齢の人・車いす）0.5m/秒です。残りが「余裕あり」の区切り以上なら「余裕あり」、0分以上なら「ぎりぎり」、それより少なければ「間に合わない」とします。"))),
 
-    sec("二", "弱いところ",
+    sec("弱いところ",
       h("ul", { class: "weak" },
         h("li", {}, h("b", {}, "津波が来るまでの分は、市町村ごとの最短です。"), `内閣府の市町村別一覧表にある、海岸で津波が +1m になるまでの一番早い時間を、その市町村の区間すべてに当てています（高知市は ${meta.arrival.values["高知市"]} 分、南国市は ${meta.arrival.values["南国市"]} 分）。市内で一番早く津波が来る海岸の時間で見ているので、海から離れた区間では、実際よりかなり厳しく出ます。`),
         h("li", {}, "高知県の資料では、避難に使える時間を「津波が来る時間−揺れが続く時間」と考えます。この台帳の「揺れてから歩き出すまで」は、揺れが続く時間と、扉を開けて声をかける時間を合わせたものとして決めてください。"),
@@ -48,10 +46,10 @@ export async function renderAbout(view, isCurrent) {
         h("li", {}, "道のりは、国土地理院の道路中心線のつながりだけで測っています。並んだ道のあいだの植え込みや、駅前の広場のように線がつながっていない所は、遠回りで測るので長めに出ることがあります（浸水する区間の約 4% で、直線の3倍以上になっています）。短い近道を知っている場合は、台帳で逃げる先を選び直し、注記に書いてください。"),
         h("li", {}, "避難場所は、国土地理院が市町村の指定をまとめたものです。最新の指定は市町村に確かめてください。現場で使えない逃げる先は、台帳で選び直し、注記に理由を書いてください。"))),
 
-    sec("三", "これは何でないか",
+    sec("これは何でないか",
       h("p", { class: "plain" }, "気象庁の警報・予報ではありません。想定にもとづく準備のための目安です。実際の地震では、揺れが収まりしだい、より高い所へ逃げてください。")),
 
-    sec("四", "データと出典",
+    sec("データと出典",
       h("ul", { class: "credits" }, gtfsCredit("路線バス（GTFS）"), gtfsCredit("路面電車（GTFS）"), gtfsCredit("路線バス 車両位置（GTFS-RT）")),
       h("div", { class: "scroll" }, h("table", { class: "ruled src" },
         h("thead", {}, h("tr", {}, h("th", {}, "データ"), h("th", {}, "提供"), h("th", {}, "年版・取得"), h("th", {}, "利用の条件"))),
@@ -60,7 +58,7 @@ export async function renderAbout(view, isCurrent) {
           h("td", {}, x.publisher), h("td", {}, x.version), h("td", {}, x.license)))))),
       h("p", { class: "fine" }, `計算した日：${meta.built_at}。`, ...(meta.notes || []))),
 
-    sec("五", "問い合わせ",
+    sec("問い合わせ",
       h("p", { class: "plain" }, "まちがい、使えない逃げる先、使ってみた感想は、こちらへお知らせください。",
         h("a", { href: CONTACT_URL, target: "_blank", rel: "noopener" }, CONTACT_URL)))));
   return null;

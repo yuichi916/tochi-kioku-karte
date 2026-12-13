@@ -7,6 +7,7 @@ import { nearestSegment } from "./geo.js";
 import { h } from "./dom.js";
 import { loadTrips, loadPattern, getEdits } from "./data.js";
 import { getSettings } from "./settings.js";
+import { pageHead, disclosure } from "./chrome.js";
 
 const POLL_MS = 30000;
 const MATCH_M = 150;
@@ -69,18 +70,17 @@ export async function renderLive(view, isCurrent) {
   const summary = h("p", { class: "tally live-sum", role: "status" }, "車両の位置を読んでいます…");
   const mapEl = h("div", { class: "map live-map" });
   const tbody = h("tbody");
-  view.replaceChildren(h("section", { class: "sheet" },
-    h("header", { class: "sheet-head" },
-      h("p", { class: "form-no" }, "様式 区-3", h("span", {}, "いま走っているバス")),
-      h("h2", {}, "いま揺れたら、どの車両が厳しい区間にいるか"),
-      h("p", { class: "lead" }, "営業所の運行管理で、いま揺れたらどの車両が厳しい区間にいるかを見るための画面です。路線バスの位置を 30 秒ごとに読みなおします（路面電車は位置の公開がないため出ません）。"),
-      summary),
+  view.replaceChildren(h("section", { class: "live-page" },
+    pageHead("いま走っているバス", "いま揺れたら、どの車両が厳しい区間にいるか。路線バスの位置を 30 秒ごとに読みなおします。"),
+    summary,
     h("div", { class: "map-row" }, mapEl),
     h("p", { class: "legend" }, ORDER.map((k) => h("span", { class: "lg" }, h("b", { class: `vm vm-${k}` }, MARK[k][0]), MARK[k][1]))),
     h("div", { class: "scroll" }, h("table", { class: "ruled live" },
       h("thead", {}, h("tr", {}, h("th", {}, "判定"), h("th", {}, "系統・行き先"), h("th", {}, "いる区間"), h("th", {}, "逃げる先"), h("th", { class: "num" }, "位置の時刻"))),
       tbody)),
-    h("p", { class: "fine" }, "データ：とさでん交通 路線バス GTFS-RT 車両位置（公共交通オープンデータセンター、CC BY 4.0）を加工。位置は数十秒遅れることがあります。判定は台帳と同じ前提と直しで出しています。逃げる先の方角と道のりは、区間の中で一番間に合いにくい所から測っています。")));
+    disclosure("この画面について", [
+      h("p", { class: "plain" }, "営業所の運行管理で、いま揺れたらどの車両が厳しい区間にいるかを見るための画面です。路面電車は位置の公開がないため出ません。判定は台帳と同じ前提と直しで出しています。逃げる先の方角と道のりは、区間の中で一番間に合いにくい所から測っています。"),
+      h("p", { class: "fine" }, "データ：とさでん交通 路線バス GTFS-RT 車両位置（公共交通オープンデータセンター、CC BY 4.0）を加工。位置は数十秒遅れることがあります。")], { key: "live-about" })));
 
   const L = window.L;
   let map = null;

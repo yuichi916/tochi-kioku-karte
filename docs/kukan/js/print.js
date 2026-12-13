@@ -58,8 +58,8 @@ function setPageSize(orientation) {
 
 function toolbar(back, note) {
   return h("div", { class: "print-tools" },
-    h("button", { type: "button", class: "btn", onclick: () => window.print() }, "印刷する"),
-    h("a", { class: "btn", href: back }, "もどる"),
+    h("a", { class: "btn", href: back }, "← もどる"),
+    h("button", { type: "button", class: "btn primary", onclick: () => window.print() }, "印刷する"),
     h("p", { class: "fine" }, note));
 }
 
@@ -262,7 +262,7 @@ export async function renderStop(view, stopId, isCurrent) {
   const [meta, stops] = await Promise.all([loadMeta(), loadStops()]);
   const stop = stops[stopId];
   if (!stop) {
-    if (isCurrent()) view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この停留所は見つかりませんでした。"), h("p", {}, h("a", { href: "#/" }, "系統の一覧へ"))));
+    if (isCurrent()) view.replaceChildren(h("section", {}, h("p", {}, "この停留所は見つかりませんでした。"), h("p", {}, h("a", { href: "#/" }, "地図へもどる"))));
     return null;
   }
   const { rows, routes, settings, sheet } = await stopSheet(stops, stopId);
