@@ -71,3 +71,59 @@ export function matchPattern(p, info, q) {
   return [routeCode(p), routeName(p, info), p?.route_name, destShort(p), info?.first]
     .some((x) => x && normKana(x).includes(nq));
 }
+
+// 系統ごとの停留所の名前の並び（overview の refs の区間の番号で、道すじの順にならべる）
+export function patternStopNames(overview) {
+  const bySeg = {};
+  for (const seg of overview?.segments || []) {
+    for (const [pid, i] of seg.refs || []) {
+      if (!bySeg[pid]) bySeg[pid] = [];
+      bySeg[pid][i] = seg;
+    }
+  }
+  const name = (sid) => overview.stops?.[sid]?.name || sid;
+  const out = {};
+  for (const [pid, segs] of Object.entries(bySeg)) {
+    const list = segs.filter(Boolean);
+    out[pid] = list.length ? [name(list[0].from), ...list.map((x) => name(x.to))] : [];
+  }
+  return out;
+}
+
+function serviceLabel(p) {
+  const t = p?.trips_per_day;
+  if (!t) return "";
+  if (!t.weekday) return "平日の便なし";
+  if (!t.saturday && !t.holiday) return "平日だけ";
+  return "";
+}
+
+// 番号・名前・行き先・始発がみな同じに見える系統に、見分けの言葉を付ける。
+// その系統にだけある停留所（道すじの早い方）と、走る日。どちらもなければ平日の便の数
+export function lookAlikeLabels(patterns, infoById, stopNamesById) {
+  const groups = new Map();
+  for (const p of patterns || []) {
+    const info = infoById?.[p.id];
+    const key = [routeCode(p), routeName(p, info), destShort(p), originLabel(info)].join("|");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  const out = {};
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const p of group) {
+      const others = new Set(group.filter((x) => x !== p).flatMap((x) => stopNamesById?.[x.id] || []));
+      const via = (stopNamesById?.[p.id] || []).find((n) => !others.has(n));
+      const parts = [via ? `${via} 経由` : "", serviceLabel(p)].filter(Boolean);
+      out[p.id] = parts.length ? parts.join("・") : `平日 ${p.trips_per_day?.weekday ?? 0} 便`;
+    }
+  }
+  return out;
+}
+
+// その区間を通る系統のうち、list（浸水する系統など）に入っているものだけ。重ねずに、出てきた順
+export function segmentRoutes(refs, ids) {
+  const out = [];
+  for (const [pid] of refs || []) if (ids.has(pid) && !out.includes(pid)) out.push(pid);
+  return out;
+}

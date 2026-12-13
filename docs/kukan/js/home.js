@@ -4,7 +4,8 @@ import { loadIndex, loadOverview, getEdits } from "./data.js";
 import { getSettings } from "./settings.js";
 import { briefStatuses, ledgerSummary, mapStyle, PALE, GSI_ATTR } from "./ledger.js";
 import { purposeLine, stepsGuide, premiseDisclosure, legend, disclosure } from "./chrome.js";
-import { STATUS_RANK, segmentWorst, patternSegments, routeCode, routeName, destShort, originLabel, shareCounts, matchPattern } from "./overview.js";
+import { STATUS_RANK, segmentWorst, patternSegments, routeCode, routeName, destShort, originLabel, shareCounts, matchPattern,
+  patternStopNames, lookAlikeLabels, segmentRoutes } from "./overview.js";
 import { searchStops } from "./mae.js";
 
 // 画面を作り直しても（前提を変えたとき・もどってきたとき）地図の位置・検索・絞り込みを覚えておく
@@ -32,6 +33,9 @@ export async function renderHome(view, isCurrent) {
   wet.sort((a, b) => bad(b) - bad(a) || sum.perPattern[b.id].tight - sum.perPattern[a.id].tight || b.inundated_m - a.inundated_m);
   const withLate = wet.filter((p) => bad(p) > 0).length;
   const segsOf = ov ? patternSegments(ov) : {};
+  const wetIds = new Set(wet.map((p) => p.id));
+  // 番号・名前・行き先・始発が同じに見える系統の見分け（「高知競馬場 経由・平日の便なし」など）
+  const labels = ov ? lookAlikeLabels(index.patterns, ov.patterns, patternStopNames(ov)) : {};
 
   let map = null;
   let hl = null;
@@ -74,7 +78,7 @@ export async function renderHome(view, isCurrent) {
     h("span", { class: code ? "rt-code" : "rt-code empty" }, code),
     h("span", { class: "rt-main" },
       h("span", { class: "rt-name" }, routeName(p, info(p.id))),
-      h("span", { class: "rt-dest" }, `${destShort(p)} 行き`, origin ? `　${origin}` : "")),
+      h("span", { class: "rt-dest" }, `${destShort(p)} 行き`, origin ? `　${origin}` : "", labels[p.id] ? h("b", { class: "rt-via" }, `　${labels[p.id]}`) : null)),
     h("span", { class: c.bad ? "rt-bad" : "rt-bad zero", title: "間に合わない区間の数" }, c.bad ? String(c.bad) : "—"),
     h("span", { class: "rt-share", title: `間に合わない ${c.bad}・ぎりぎり ${c.tight}・余裕あり ${c.ok}（区間の数）` },
       h("i", { class: "sh-bad", style: `flex-grow:${c.bad}` }),
@@ -83,15 +87,14 @@ export async function renderHome(view, isCurrent) {
   }
 
   function drawList() {
-    const segPids = memo.seg !== null && ov ? new Set(ov.segments[memo.seg].refs.map((r) => r[0])) : null;
+    const segPids = memo.seg !== null && ov ? new Set(segmentRoutes(ov.segments[memo.seg].refs, wetIds)) : null;
     const shown = wet.filter((p) => (!segPids || segPids.has(p.id)) && matchPattern(p, info(p.id), memo.q));
     listEl.replaceChildren(...(shown.length ? shown.map(row) : [h("li", { class: "rt-none" }, "当てはまる系統がありません。")]));
     const hits = ov && memo.q.trim() ? searchStops(ov.stops, memo.q, 5) : [];
     stopHits.replaceChildren(...hits.map((x) => h("li", {}, h("a", { href: `#/mae/${encodeURIComponent(x.ids[0])}` },
       "停留所：", h("b", {}, x.name), x.ids.length > 1 ? `（のりば ${x.ids.length}）` : ""))));
     if (segPids) {
-      const n = wet.filter((p) => segPids.has(p.id)).length;
-      filterBar.replaceChildren(`この区間を通る系統（${n}）`, " ",
+      filterBar.replaceChildren(`この区間を通る系統（${segPids.size}）`, " ",
         h("a", { href: "#/", onclick: (e) => { e.preventDefault(); memo.seg = null; if (map) map.closePopup(); drawList(); } }, "絞り込みをやめる"));
       filterBar.hidden = false;
     } else {
@@ -109,11 +112,13 @@ export async function renderHome(view, isCurrent) {
   function onSegClick(k, latlng) {
     const seg = ov.segments[k];
     const name = (sid) => ov.stops[sid]?.name || sid;
-    const n = new Set(seg.refs.map((r) => r[0])).size;
+    // 一覧に出る系統（浸水する区間がある系統）だけを数える。0 なら絞らない
+    const n = segmentRoutes(seg.refs, wetIds).length;
     L.popup({ autoPan: false }).setLatLng(latlng)
-      .setContent(h("span", { class: "seg-pop" }, h("b", {}, `${name(seg.from)} → ${name(seg.to)}`), h("br"), `${n} 系統が通ります`))
+      .setContent(h("span", { class: "seg-pop" }, h("b", {}, `${name(seg.from)} → ${name(seg.to)}`), h("br"),
+        n ? `${n} 系統が通ります` : "浸水の想定がない区間です"))
       .openOn(map);
-    memo.seg = k;
+    memo.seg = n ? k : null;
     drawList();
   }
 

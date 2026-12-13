@@ -7,7 +7,10 @@ import { h } from "./dom.js";
 import { loadIndex, loadMeta, loadPattern, loadOverview, getEdits } from "./data.js";
 import { getSettings } from "./settings.js";
 import { premiseForm, legend, purposeLine, stepsGuide, routeBoard, premiseDisclosure, disclosure } from "./chrome.js";
-import { routeCode, routeName, destShort, originLabel, shareCounts } from "./overview.js";
+import { routeCode, routeName, destShort, originLabel, shareCounts, patternStopNames, lookAlikeLabels } from "./overview.js";
+
+// 前提を変えて画面を作り直しても、同じ系統なら、開いた行・紙の欄・地図の位置をそのままにする
+const patMemo = { id: null, open: null, printOpen: false, view: null };
 
 export { premiseForm, legend };
 
@@ -114,8 +117,9 @@ export async function renderPattern(view, id, isCurrent) {
   const staleOf = (i) => resolveEdit(store.get(segKey(id, i)), segs[i]).stale;
   const statusAll = () => segs.map((seg, i) => segmentStatus(seg, choiceOf(i), settings));
   let st = statusAll();
-  let open = null; // 詳しい行を開いている区間（地図で選んでいる区間と同じ）
-  let printOpen = false;
+  if (patMemo.id !== id) Object.assign(patMemo, { id, open: null, printOpen: false, view: null });
+  let open = Number.isInteger(patMemo.open) && patMemo.open < segs.length ? patMemo.open : null; // 詳しい行を開いている区間（地図で選んでいる区間と同じ）
+  let printOpen = patMemo.printOpen;
 
   const guideBox = h("div", {});
   const tally = h("p", { class: "tally" });
@@ -131,6 +135,7 @@ export async function renderPattern(view, id, isCurrent) {
 
   function openRow(i, scroll) {
     open = open === i && !scroll ? null : i;
+    patMemo.open = open;
     refresh();
     if (scroll && open !== null) {
       const row = tbody.querySelector(`tr[data-seg="${i}"]`);
@@ -239,14 +244,37 @@ export async function renderPattern(view, id, isCurrent) {
     });
   }
 
+  // 描きなおすと行と帯の要素が入れ替わるので、キーボードの位置を同じ行・同じ区間・開いた行の select へ戻す
+  function focusTarget() {
+    const ae = document.activeElement;
+    if (!ae || ae === document.body) return null;
+    if (tbody.contains(ae)) {
+      if (ae.tagName === "SELECT") return { kind: "select" };
+      if (ae.tagName === "INPUT") return null;
+      const tr = ae.closest("tr[data-seg]");
+      return tr ? { kind: "row", seg: tr.dataset.seg } : null;
+    }
+    if (bandBox.contains(ae)) {
+      const g = ae.closest(".band-seg");
+      return g ? { kind: "band", seg: g.dataset.seg } : null;
+    }
+    return null;
+  }
+
   function refresh() {
+    const keep = focusTarget();
     drawTally();
     drawBand();
     drawRows();
     drawMap();
+    let el = null;
+    if (keep?.kind === "row") el = tbody.querySelector(`tr[data-seg="${keep.seg}"]`);
+    else if (keep?.kind === "select") el = tbody.querySelector("tr.detail select");
+    else if (keep?.kind === "band") el = bandBox.querySelector(`.band-seg[data-seg="${keep.seg}"]`);
+    if (el) el.focus({ preventScroll: true });
   }
 
-  const printBox = h("div", { class: "print-menu", hidden: true },
+  const printBox = h("div", { class: "print-menu", hidden: !printOpen },
     h("a", { class: "btn", href: `#/print/gyoro/${id}` }, "行路表の添え紙"),
     h("a", { class: "btn", href: `#/print/shanai/${id}` }, "車内の掲示"),
     h("label", { class: "btn stop-pick" }, "停留所の掲示",
@@ -255,6 +283,7 @@ export async function renderPattern(view, id, isCurrent) {
 
   function showPrint() {
     printOpen = true;
+    patMemo.printOpen = true;
     printBox.hidden = false;
     drawGuide();
     printBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -296,7 +325,8 @@ export async function renderPattern(view, id, isCurrent) {
     h("a", { class: "back", href: "#/" }, "← 地図へもどる"),
     purposeLine(),
     guideBox,
-    routeBoard({ code: routeCode(entry), name: routeName(entry, info), dest: destShort(entry), origin: originLabel(info) }),
+    routeBoard({ code: routeCode(entry), name: routeName(entry, info), dest: destShort(entry),
+      origin: [originLabel(info), ov ? lookAlikeLabels(index.patterns, ov.patterns, patternStopNames(ov))[id] : ""].filter(Boolean).join("・") }),
     tally,
     premiseDisclosure(settings),
     staleEl,
@@ -337,7 +367,9 @@ export async function renderPattern(view, id, isCurrent) {
       return el;
     } });
     new Legend({ position: "bottomleft" }).addTo(map);
-    if (lines.length) map.fitBounds(L.featureGroup(lines).getBounds(), { padding: [18, 18] });
+    if (patMemo.view) map.setView(patMemo.view.center, patMemo.view.zoom);
+    else if (lines.length) map.fitBounds(L.featureGroup(lines).getBounds(), { padding: [18, 18] });
+    map.on("moveend", () => { patMemo.view = { center: map.getCenter(), zoom: map.getZoom() }; });
   } else {
     mapEl.replaceChildren(h("p", { class: "map-msg" }, "地図を読み込めませんでした。表と路線の帯は使えます。"));
   }
