@@ -20,6 +20,7 @@ export const loadPattern = (id) => getJSON(`data/p/${encodeURIComponent(id)}.jso
 export const loadStops = () => getJSON("data/stops.json");
 export const loadTrips = () => getJSON("data/trips.json");
 export const loadMeta = () => getJSON("data/meta.json");
+export const loadOverview = () => getJSON("data/overview.json");
 
 let edits = null;
 export function getEdits() {

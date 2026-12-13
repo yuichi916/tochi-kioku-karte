@@ -1,6 +1,7 @@
-// ハッシュで画面を切りかえる。#/ 一覧、#/p/<id> 区間台帳。ほかの画面はここで登録する。
+// ハッシュで画面を切りかえる。#/ 地図の画面、#/p/<id> 系統の画面。ほかの画面はここで登録する。
 import { h } from "./dom.js";
-import { renderList, renderPattern } from "./ledger.js";
+import { renderPattern } from "./ledger.js";
+import { renderHome } from "./home.js";
 import { renderGyoro, renderShanai, renderStop } from "./print.js";
 import { renderLive } from "./live.js";
 import { renderMae } from "./mae.js";
@@ -44,7 +45,7 @@ async function go({ keepScroll = false } = {}) {
   view.replaceChildren(h("section", { class: "sheet" }, h("p", {}, "この画面はありません。"), h("p", {}, h("a", { href: "#/" }, "地図へもどる"))));
 }
 
-route(/^\/$/, (m, view, isCurrent) => renderList(view, isCurrent));
+route(/^\/$/, (m, view, isCurrent) => renderHome(view, isCurrent));
 route(/^\/p\/([\w-]+)$/, (m, view, isCurrent) => renderPattern(view, m[1], isCurrent));
 route(/^\/print\/gyoro\/([\w-]+)$/, (m, view, isCurrent) => renderGyoro(view, m[1], isCurrent));
 route(/^\/print\/shanai\/([\w-]+)$/, (m, view, isCurrent) => renderShanai(view, m[1], isCurrent));

@@ -1,4 +1,4 @@
-// 系統の一覧（#/）と、系統の区間台帳（#/p/<id>）。
+// 系統の区間台帳（#/p/<id>）と、一覧・地図の画面と共通の計算。
 // 上の2つの関数（briefStatuses・ledgerSummary）は DOM に触らない。テストから読む。
 import { segmentStatus, STATUS_LABEL, isCheck } from "./calc.js";
 import { segKey, applicable, resolveEdit } from "./edits.js";
@@ -66,65 +66,12 @@ function sourceLine(meta) {
   return `浸水の深さ：${a40 ? a40.version : "—"}。避難場所：${shel ? shel.version : "—"}。時刻表：${gtfs.join("・")}。`;
 }
 
-// ---------- 系統の一覧 ----------
-
-export async function renderList(view, isCurrent) {
-  const [index, meta] = await Promise.all([loadIndex(), loadMeta()]);
-  if (!isCurrent()) return;
-  const settings = getSettings();
-  const edits = getEdits().all();
-  const sum = ledgerSummary(index, edits, settings);
-  const wet = index.patterns.filter((p) => p.inundated_m > 0);
-  const dry = index.patterns.filter((p) => !(p.inundated_m > 0));
-  const bad = (p) => sum.perPattern[p.id].late + sum.perPattern[p.id].nocand;
-  wet.sort((a, b) => bad(b) - bad(a) || sum.perPattern[b.id].tight - sum.perPattern[a.id].tight || b.inundated_m - a.inundated_m);
-  const withLate = wet.filter((p) => bad(p) > 0).length;
-
-  const rows = wet.map((p) => {
-    const r = sum.perPattern[p.id];
-    const go = () => (location.hash = `#/p/${p.id}`);
-    return h("tr", { onclick: go },
-      h("td", { class: "c-route" }, h("a", { href: `#/p/${p.id}`, onclick: (e) => e.stopPropagation() }, p.route_name || "（名前なし）"),
-        h("span", { class: "hs" }, headsignText(p.headsign))),
-      h("td", { class: "c-feed" }, p.feed === "tram" ? "電車" : "バス"),
-      h("td", { class: "num" }, (p.inundated_m / 1000).toFixed(1), h("small", {}, "km")),
-      h("td", { class: "num strong" }, r.late + r.nocand || "—"),
-      h("td", { class: "num" }, r.tight || "—"),
-      h("td", { class: "num" }, r.lateRunMin ? r.lateRunMin : "—", r.lateRunMin ? h("small", {}, "分") : null),
-      h("td", { class: "num" }, p.trips_per_day?.weekday ?? 0),
-      h("td", { class: "c-band" }, renderBand(p, briefStatuses(p, edits, settings), { compact: true, width: 132 })));
-  });
-
-  const riders = sum.ridersLateDaily === null ? null
-    : h("p", { class: "tally" }, `間に合わない区間を通る便に乗っている人は、平日1日でのべ約 ${sum.ridersLateDaily.toLocaleString("ja-JP")} 人（目安）。`);
-
-  view.replaceChildren(h("section", { class: "sheet" },
-    h("header", { class: "sheet-head" },
-      h("p", { class: "form-no" }, "様式 区-1", h("span", {}, "系統の一覧")),
-      h("h2", {}, "浸水する区間を走る系統"),
-      h("p", { class: "lead" }, "揺れたとき、乗客と一緒にどこへ歩くか。区間ごとに、近い逃げる先と、津波が来るまでの残りを並べました。間に合わない区間の多い順です。")),
-    premiseForm(settings),
-    h("p", { class: "tally" }, `${index.patterns.length} 系統のうち、浸水する区間を走るのは ${wet.length} 系統。そのうち ${withLate} 系統に「間に合わない」区間があります。`),
-    riders,
-    legend(),
-    h("div", { class: "scroll" }, h("table", { class: "ruled list" },
-      h("thead", {}, h("tr", {},
-        h("th", {}, "系統・行き先"), h("th", {}, "種別"), h("th", { class: "num" }, "浸水する長さ"),
-        h("th", { class: "num" }, "間に合わない区間"), h("th", { class: "num" }, "ぎりぎりの区間"),
-        h("th", { class: "num" }, "間に合わない区間を走る時間（1便）"), h("th", { class: "num" }, "平日の便"), h("th", {}, "路線の帯"))),
-      h("tbody", {}, rows))),
-    dry.length ? h("details", { class: "dry-list" },
-      h("summary", {}, `浸水の想定がない系統（${dry.length}）`),
-      h("p", {}, dry.map((p) => `${p.route_name}（${headsignText(p.headsign)}）`).join("、"))) : null,
-    h("p", { class: "fine" }, "津波が来るまでの分は、市町村ごとの最短の時間（市内で一番早く津波が来る海岸の時間）です。", sourceLine(meta))));
-}
-
 // ---------- 系統の区間台帳 ----------
 
-const PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
-const GSI_ATTR = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>';
+export const PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
+export const GSI_ATTR = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>';
 
-function mapStyle(status) {
+export function mapStyle(status) {
   if (status === "none") return { color: "#23241f", weight: 2, dashArray: "3 5", opacity: 0.55, lineCap: "butt" };
   const st = bandStyle(status);
   return { color: st.stroke, weight: st.width + 1, dashArray: st.dash, opacity: 0.95, lineCap: isCheck(status) ? "round" : "butt" };
