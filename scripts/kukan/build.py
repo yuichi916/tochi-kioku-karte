@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gtfs  # noqa: E402
 import hazard  # noqa: E402
 import network  # noqa: E402
+import overview  # noqa: E402
 import segments  # noqa: E402
 from arrival import ARRIVAL_MIN, ARRIVAL_SOURCE, ARRIVAL_URL  # noqa: E402
 from fetch_raw import GTFS_FEEDS, KSJ_FILES  # noqa: E402
@@ -151,6 +152,7 @@ def build(raw: Path, out: Path, log=print) -> dict:
     if (out / "p").exists():
         shutil.rmtree(out / "p")
     index, stops_out, trips_out = [], {}, {}
+    pattern_docs: list[dict] = []  # 全体の地図（overview.json）を作るため
     stop_wet: dict[str, bool] = {}   # まわり（入ってくる・出ていく区間）に浸水する区間がある停留所
     stop_shape: dict[str, list] = {}  # 停留所を通る最初の系統の道すじ（向きを出すため）
     n_wet = n_nocand = n_noarr = 0
@@ -161,6 +163,7 @@ def build(raw: Path, out: Path, log=print) -> dict:
         for i, p in enumerate(feed.patterns, start=1):
             pd = segments.build_pattern(p, feed.stops, ctx)
             _dump(out / "p" / f"{p.id}.json", pd)
+            pattern_docs.append(pd)
             segs = pd["segments"]
             wet = [s for s in segs if s["depth"] is not None]
             n_wet += len(wet)
@@ -198,6 +201,7 @@ def build(raw: Path, out: Path, log=print) -> dict:
     _dump(out / "index.json", {"patterns": index, "riders": {"bus": None, "tram": None}})
     _dump(out / "stops.json", stops_out)
     _dump(out / "trips.json", trips_out)
+    overview.write_overview(out, pattern_docs, stops_out)
     _dump(out / "meta.json", {
         "built_at": datetime.now(JST).strftime("%Y-%m-%d"),
         "sources": _sources(feeds, road_files, shelter_files),

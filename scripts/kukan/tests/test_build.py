@@ -47,6 +47,7 @@ def test_build_writes_all_files(tmp_path):
         seg0 = json.loads((out / "p" / f"{p['id']}.json").read_text(encoding="utf-8"))["segments"][0]
         assert {"i", "from", "to", "depth", "arrival_min", "cands", "line"} <= seg0.keys()
     assert (out / "stops.json").exists() and (out / "trips.json").exists()
+    assert (out / "overview.json").exists()
 
 
 def test_no_raw_hazard_attributes_leak(tmp_path):
