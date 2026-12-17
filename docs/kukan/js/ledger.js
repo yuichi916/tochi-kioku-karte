@@ -57,8 +57,10 @@ export function shortDepth(label) {
 }
 
 export const ceilMin = (x) => `${Math.ceil(x)}`;
+// 余裕は 0.1 分の下へ切り捨てて見せる。判定より良く見せない（-0.02 を +0.0、4.96 を +5.0 としない）
 export function signedMin(m) {
-  const v = Math.round(m * 10) / 10;
+  let v = Math.floor(m * 10 + 1e-9) / 10;
+  if (m < 0 && v >= 0) v = -0.1;
   return v >= 0 ? `+${v.toFixed(1)}` : `−${Math.abs(v).toFixed(1)}`;
 }
 

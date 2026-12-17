@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bandStyle } from "../../../docs/kukan/js/band.js";
-import { ledgerSummary, briefStatuses } from "../../../docs/kukan/js/ledger.js";
+import { ledgerSummary, briefStatuses, signedMin } from "../../../docs/kukan/js/ledger.js";
 import { DEFAULTS } from "../../../docs/kukan/js/calc.js";
 
 test("band styles differ by line, not only by color", () => {
@@ -33,4 +33,15 @@ test("an edit that picks a farther place changes the status", () => {
 test("no-candidate segments count as late for run time", () => {
   const idx = { riders: { bus: null }, patterns: [{ id: "bus-4", feed: "bus", trips_per_day: { weekday: 1 }, brief: [[10, [], 4]] }] };
   assert.deepEqual(ledgerSummary(idx, {}, DEFAULTS).perPattern["bus-4"], { late: 0, tight: 0, nocand: 1, lateRunMin: 4 });
+});
+
+test("the shown margin never looks better than the judgment", () => {
+  // 10 - (5 + 301m / 60) = -0.017 分は「間に合わない」。+0.0 と見せない
+  assert.equal(signedMin(10 - (5 + 301 / 60)), "−0.1");
+  assert.equal(signedMin(-1e-12), "−0.1");
+  // 4.96 分は「余裕あり」(5 分以上) に届かないので、+5.0 と見せない
+  assert.equal(signedMin(4.96), "+4.9");
+  assert.equal(signedMin(0), "+0.0");
+  assert.equal(signedMin(2.3), "+2.3");
+  assert.equal(signedMin(-1.25), "−1.3");
 });
