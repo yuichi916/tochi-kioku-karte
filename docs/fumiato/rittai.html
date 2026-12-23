@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>踏みあと</title>
+<meta name="description" content="400人の「わたし」が、本物の時刻表と本物の遅れの上を、いっぺんに出発する。太い道は、たよれる道。">
+<style>
+html,body{margin:0;height:100%;background:#0c1a33;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.pin{all:unset;position:fixed;left:0;top:0;border-radius:50%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}.pin:active{cursor:grabbing}.pin[hidden]{display:none}#bus,#dots{cursor:pointer}
+.pin:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#who{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:2px}
+#who button{all:unset;cursor:pointer;width:clamp(62px,7.2vw,96px);aspect-ratio:1;position:relative;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .3s;transform-origin:50% 100%;-webkit-tap-highlight-color:transparent}
+#who button canvas{width:100%;height:100%;display:block}
+#who button[aria-pressed=true]{transform:scale(1.18)}#who button[aria-pressed=false]{opacity:.82}
+@media (hover:hover){#who button:hover{transform:scale(1.1)}#who button[aria-pressed=true]:hover{transform:scale(1.2)}}
+#who button:focus-visible{outline:3px solid #d8452f;outline-offset:-4px;border-radius:14px}
+#who.call button[aria-pressed=false]{animation:hop 1.5s ease-in-out infinite}#who.call button:nth-child(3){animation-delay:.25s!important}
+@keyframes hop{0%,55%,100%{translate:0 0}70%{translate:0 -13px}85%{translate:0 0}92%{translate:0 -4px}}
+body[data-mode=drag] #who,body[data-mode=hold] #who,body[data-mode=aim] #who,body[data-mode=back] #who{opacity:0;pointer-events:none;transition:opacity .3s}
+#i{all:unset;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:34px;height:34px;line-height:34px;text-align:center;background:#b8382b;color:#fbf1dc;font:italic 700 21px/34px "Yu Mincho","Hiragino Mincho ProN",serif;border-radius:5px 7px 4px 8px;cursor:pointer}#i::after{content:"";position:absolute;inset:-7px}#i:focus-visible{outline:3px solid #fff}
+#info{border:0;padding:0;max-width:min(620px,92vw);max-height:88vh;background:#f6ecd2;color:#1b2430;font:15px/1.9 "Yu Mincho","Hiragino Mincho ProN",serif;-webkit-user-select:text;user-select:text}#info::backdrop{background:rgba(8,16,34,.62)}#info div{padding:26px 30px 30px}#info h1{font-size:25px;margin:0 0 4px;letter-spacing:.12em}#info h2{font-size:16px;margin:20px 0 2px;border-bottom:1px solid #1b243055}#info p,#info ul{margin:6px 0}#info ul{padding-left:1.3em}#info a{color:#8a2a1c}#info form{float:right}#info button{all:unset;cursor:pointer;padding:6px 10px;font-size:22px;line-height:1}#info button:focus-visible{outline:2px solid #b8382b}
+.fail::after{content:"この画面には WebGL2 が要ります。新しいブラウザで開いてください。";position:fixed;inset:0;display:grid;place-items:center;color:#f6ecd2;font:17px/1.8 serif;padding:2em}
+@media (prefers-reduced-motion:reduce){#who button{animation:none!important}}
+</style></head><body data-mode="load">
+<canvas id="gl" role="img" aria-label="夕方の高知の町。大勢の「わたし」が、灯りのついた家へ向かう"></canvas>
+<button id="me" class="pin" hidden aria-label="出発地。つかんで動かす。矢印キーでも動く"></button><button id="go" class="pin" hidden aria-label="行き先。つかんで動かす。矢印キーでも動く"></button>
+<button id="dots" class="pin" hidden aria-label="待たせたバスを、もとにもどす"></button><button id="bus" class="pin" hidden aria-label="乗りそこねたバス。押しているあいだ、バスが待つ"></button>
+<div id="sun" class="pin" hidden role="slider" tabindex="0" aria-label="時刻" aria-valuemin="0" aria-valuemax="170" aria-valuenow="0"></div>
+<div id="who"></div><button id="i" aria-label="このページについて">i</button>
+<dialog id="info"><div><form method="dialog"><button aria-label="とじる">×</button></form>
+<h1>踏みあと</h1>
+<p>夕方の4時18分。400人の「わたし」が、同じ所へいっぺんに出発します。歩く速さと、その日のバスの遅れが、1人ずつ少しちがいます。</p>
+<p>太い踏みあとは、たよれる道。赤くすわる人は、乗りそこねて15分以上待つ人。空の灯りは、着いた人と、その時刻です。乗りそこねた人の灯りは、赤くなります。</p>
+<h2>さわり方</h2>
+<ul><li>左下の人：その人で出発する</li><li>家とわらじ：行き先と出発地を動かす</li><li>太陽と月：時間を進める、もどす</li><li>ふきだしの中のバスや電車：押しているあいだ、待たせる。赤い人が追いついて、白くなる（黄色のつぶ1つが1分）</li><li>黄色のつぶ：待たせたのを、もとにもどす</li></ul>
+<h2>計算のしかた</h2>
+<p>人は、その日の時刻表を信じて動きます。バスは「時刻表＋記録した遅れ」で動きます。遅れは、平日は12月21日（月）、土日祝は12月20日（日）に、1分ごとに記録しました。記録がまだ少ないので、同じ路線や、同じ時間帯に走ったほかのバスの遅れもまぜて、1人ずつえらんでいます。路面電車は遅れのデータがないので、時刻表どおりとしています。行き方は、先に40人ずつ歩かせて、遅く着いた場合でも早い行き方ほど、多くの人が選びます。歩く速さは、左の人から分速107m・80m・45mで、1人ずつ少しばらつきます。107と80は、厚生労働省「生活活動のメッツ表」（2026年1月版）の「かなり速歩」と「ほどほどの速さの歩行」からとりました。つえの人の45mは、同じ表の「非常に遅い歩行（53m未満）」の中から置いた数字です。</p>
+<p>バスを待たせたときは、この400人への効き目だけを計算しています。そのバスに乗っている、ほかのお客さんの遅れは数えていません。</p>
+<p>これは計算の結果です。実際の乗りかえや、その日の遅れを約束するものではありません。家の形と数は飾り、山の高さは1.9倍です。</p>
+<h2>データ</h2>
+<ul><li>とさでん交通の時刻表（GTFS）とバスの遅れ（GTFS-RT）：とさでん交通株式会社、<a href="https://www.odpt.org/" rel="noopener">公共交通オープンデータセンター</a>、CC BY 4.0。形を変えて使っています</li><li>標高、道路中心線：国土地理院（地理院タイル）を加工</li><li>海岸線：国土数値情報（行政区域データ）国土交通省を加工</li></ul>
+<h2>問い合わせ</h2>
+<p><a href="https://github.com/yuichi916/tochi-kioku-karte/issues" rel="noopener">GitHub の Issues</a>へお願いします。</p>
+<p>このページは、場所や操作を記録しません。</p>
+</div></dialog>
+<script>;try{if(parent!==window&&parent.SCENE){window.FROM=parent.SCENE;window.INLINE=parent.INLINE;window.FULL=parent.FULL}}catch(e){}</script>
+<script id="core">// 「踏みあと」の計算。画面を持たない：Worker と画面の両方で使い、Node で試験する。
+// 長さは m、時刻は0時からの秒。400人は、同じ「わたし」の400通りの未来。
+const Core = (() => {
+  const KX = 111320 * Math.cos(33.55 * Math.PI / 180), KY = 110950, xy = (lon, lat) => [(lon - 133.5) * KX, (lat - 33.55) * KY];
+  const BOX = [-1480, -8560, 13780, 7150];             // 道のデータがある範囲
+  const PEOPLE = 400, SCOUT = 40;                       // 人の数、先に歩かせる人の数
+  const APP = 80 / 60, FOOT = 450, NEAR = 1200, FAR = 3000, RED = 900, NEVER = 4 * 3600, GONE = 40; // GONE：「乗りおくれたら」で、バスが出て何秒あとに来たことにするか
+  const KIND = [[107, 9], [80, 8], [45, 6]];           // 歩く速さ（分速 m：まん中、ばらつき）。厚生労働省「生活活動のメッツ表」2026年1月版の かなり速歩＝107、歩行（ほどほど）＝75〜85、非常に遅い＝53未満 から
+
+  // ---- 乱数：種を「人・日・便」で決める。バスを待たせても、関係のない人は変わらない
+  const hash = (...v) => { let h = 2166136261; for (const x of v) { h = Math.imul(h ^ x, 16777619); h ^= h >>> 13 } return h >>> 0 };
+  function rng(...v) { let a = hash(...v); return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+  const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.283185307 * r());
+
+  // ---- データを開く
+  function openRoads(b) {
+    const u = new Uint32Array(b.buffer, b.byteOffset, 4), [n, s, e, m] = u; let at = b.byteOffset + 16; const take = (T, c) => { const v = new T(b.buffer, at, c); at += c * 2; return v };
+    const X = take(Int16Array, n), Y = take(Int16Array, n), stop = take(Uint16Array, s), A = take(Uint16Array, e), B = take(Uint16Array, e), L = take(Uint16Array, e), K = take(Uint16Array, e), M = take(Int16Array, m * 2);
+    const head = new Uint32Array(n + 1), mid = new Uint32Array(e + 1); for (let i = 0; i < e; i++) { head[A[i] + 1]++; head[B[i] + 1]++; mid[i + 1] = mid[i] + K[i] } for (let i = 0; i < n; i++) head[i + 1] += head[i];
+    const put = head.slice(), adj = new Uint32Array(e * 2); for (let i = 0; i < e; i++) { adj[put[A[i]]++] = i; adj[put[B[i]]++] = i }
+    const cell = new Map; for (let i = 0; i < n; i++) { const k = Math.floor(X[i] / 200) * 1000 + Math.floor(Y[i] / 200); (cell.get(k) || cell.set(k, []).get(k)).push(i) }
+    return { n, X, Y, stop, A, B, L, M, mid, head, adj, cell };
+  }
+  function load(net, roadBytes, delays, light) { // light：歩いての乗りかえを作らない（画面の側は計算しないため）
+    if (roadBytes.byteOffset % 4) roadBytes = roadBytes.slice();
+    const nS = net.stops.length / 2, roads = openRoads(roadBytes), node = Int32Array.from(roads.stop, v => v == 65535 ? -1 : v);
+    const trips = net.trips.map(([pat, t0, prof]) => { const q = net.profs[prof], n = q.length / 2, p = net.pats[pat], arr = new Int32Array(n), dep = new Int32Array(n); for (let i = 0; i < n; i++) { arr[i] = t0 + q[i * 2]; dep[i] = t0 + q[i * 2 + 1] } return { pat, kind: p.k, arr, dep, ...spread(arr, dep, p.d) } });
+    const pats = net.pats.map(p => ({ ...p, trips: [] })); trips.forEach((t, i) => pats[t.pat].trips.push(i)); for (const p of pats) p.trips.sort((a, b) => trips[a].dep[0] - trips[b].dep[0]);
+    const at = Array.from({ length: nS }, () => []); pats.forEach((p, i) => p.st.forEach((s, k) => { if (k < p.st.length - 1) at[s].push(i, k) }));
+    const atNode = new Map; node.forEach((v, s) => { if (v >= 0) (atNode.get(v) || atNode.set(v, []).get(v)).push(s) });
+    const N = { net, roads, node, atNode, trips, pats, at, nS, S: net.stops, nR: net.routes.length, delays, memo: new Map }; N.base = N; if (light) return day(N);
+    N.foot = Array.from({ length: nS }, (_, s) => node[s] >= 0 ? stopsNear(N, walkFrom(N, node[s], FOOT), FOOT).filter(q => q[0] != s) : []);
+    for (let a = 0; a < nS; a++) if (node[a] < 0) for (let b = 0; b < nS; b++) if (a != b) { const d = 1.3 * Math.hypot(N.S[a * 2] - N.S[b * 2], N.S[a * 2 + 1] - N.S[b * 2 + 1]); if (d < 330 * 1.3) { N.foot[a].push([b, d]); if (node[b] >= 0) N.foot[b].push([a, d]) } }
+    return day(N);
+  }
+  // ---- 日付（YYYY-MM-DD）でダイヤをえらぶ。言わなければ、ふつうの平日。時刻表の期間の外なら、曜日（と、ほかの会社線の祝日）でえらぶ
+  const later = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), week = d => new Date(d + 'T00:00:00Z').getUTCDay(), jst = now => { const s = new Date(now + 324e5).toISOString(); return { date: s.slice(0, 10), sec: +s.slice(11, 13) * 3600 + +s.slice(14, 16) * 60 + +s.slice(17, 19) } };
+  function running(cal, date) {
+    if (!date) return cal.map(c => c.n == '平日'); const d = date.replace(/-/g, ''), w = (week(date) + 6) % 7, inside = f => cal.some(c => c.f == f && c.a && c.a <= d && d <= c.z), run = c => c.add.includes(d) || c.w[w] == '1' && !c.del.includes(d);
+    const on = cal.map(c => inside(c.f) && run(c)), names = new Set(cal.filter((_, i) => on[i]).map(c => c.n)); return cal.map((c, i) => inside(c.f) ? on[i] : names.size ? c.n != '●' && names.has(c.n) : c.w[w] == '1')
+  }
+  // その日の N。便の番号はどの日も同じ。遅れは、平日と土日祝で別の記録を使う（土日祝の記録がなければ同じもの）
+  function day(N, date) {
+    N = N.base; const cal = N.net.cal || [], svc = N.net.svc || '', R = running(cal, date), key = R.map(Number).join(''); let M = N.memo.get(key); if (M) return M;
+    const on = Uint8Array.from(N.trips, (_, i) => cal.length ? R[+svc[i]] : 1), pats = N.pats.map(p => ({ ...p, trips: p.trips.filter(i => on[i]) })), at = N.at.map(L => { const o = []; for (let i = 0; i < L.length; i += 2) if (pats[L[i]].trips.length) o.push(L[i], L[i + 1]); return o });
+    const holi = cal.some((c, i) => R[i] && c.n == '土日祝'), delays = N.delays && holi && N.delays.h || N.delays, real = delays ? delays.days.length : 0; M = { ...N, on, pats, at, holi, delays, real, days: tries(real), lateMemo: new Map }; N.memo.set(key, M); return M
+  }
+  // その日の遅れの記録の日の言い方（「12月21日」「12月21日・12月22日」「12月21日から12月25日までの5日」）。記録が無ければ ''
+  function recorded(M) {
+    const D = M.delays ? M.delays.days : [], say = d => `${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
+    return D.length < 4 ? D.map(say).join('・') : `${say(D[0])}から${say(D[D.length - 1])}までの${D.length}日`;
+  }
+  // 時刻表は分単位。同じ分に並ぶ停留所は、距離で時刻を分ける（時刻表より早くはしない）
+  function spread(arr, dep, d) {
+    const A = Float64Array.from(arr), B = Float64Array.from(dep), n = A.length;
+    for (let i = 0; i < n - 1;) {
+      let j = i; while (j + 1 < n && arr[j + 1] <= dep[i]) j++;
+      if (j > i) { const e = j + 1 < n ? j + 1 : j, t0 = dep[i], t1 = e > j ? Math.min(arr[e], t0 + 60) : t0 + 60, L = Math.max(1, d[e] - d[i]); for (let q = i + 1; q <= j; q++) A[q] = B[q] = t0 + (t1 - t0) * (d[q] - d[i]) / L }
+      i = j + 1;
+    }
+    return { sa: A, sd: B };
+  }
+
+  // ---- 歩く道
+  function walkFrom(N, from, max) {
+    const { n, A, B, L, head, adj } = N.roads, dist = new Float64Array(n).fill(Infinity), via = new Int32Array(n).fill(-1), hd = [0], hn = [from]; dist[from] = 0;
+    const push = (d, v) => { let i = hd.length; hd.push(d); hn.push(v); while (i) { const p = i - 1 >> 1; if (hd[p] <= d) break; hd[i] = hd[p]; hn[i] = hn[p]; i = p } hd[i] = d; hn[i] = v };
+    while (hd.length) {
+      const d = hd[0], u = hn[0], ld = hd.pop(), ln = hn.pop(); if (hd.length) { let i = 0; for (; ;) { let c = 2 * i + 1; if (c >= hd.length) break; if (c + 1 < hd.length && hd[c + 1] < hd[c]) c++; if (hd[c] >= ld) break; hd[i] = hd[c]; hn[i] = hn[c]; i = c } hd[i] = ld; hn[i] = ln }
+      if (d > dist[u]) continue; for (let i = head[u]; i < head[u + 1]; i++) { const e = adj[i], w = A[e] == u ? B[e] : A[e], q = d + L[e] / 5; if (q < dist[w] && q <= max) { dist[w] = q; via[w] = e; push(q, w) } }
+    }
+    return { from, dist, via };
+  }
+  const stopsNear = (N, w, r) => { const o = []; for (const [v, S] of N.atNode) if (w.dist[v] <= r) for (const s of S) o.push([s, w.dist[v]]); return o };
+  const perStop = (N, L) => { const o = new Float64Array(N.nS).fill(Infinity); for (const [s, d] of L) o[s] = d; return o };
+  function snap(N, [x, y]) { // 一番近い道の点。350m より遠ければ null
+    const { X, Y, cell } = N.roads, cx = Math.floor(x / 200), cy = Math.floor(y / 200); let best = null, bd = 350; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const v of cell.get((cx + i) * 1000 + cy + j) || []) { const d = Math.hypot(X[v] - x, Y[v] - y); if (d < bd) { bd = d; best = v } }
+    return best == null ? null : { node: best, dist: bd, x: X[best], y: Y[best] };
+  }
+  function trace(N, w, to) { // 歩いた道の線（始まりから to まで、[x,y,x,y,…]）
+    const { X, Y, A, B, M, mid } = N.roads, o = []; let v = to; while (v != w.from && w.via[v] >= 0) { const e = w.via[v], fwd = B[e] == v, q = []; for (let i = mid[e]; i < mid[e + 1]; i++) q.push([M[i * 2], M[i * 2 + 1]]); if (fwd) q.reverse(); o.push([X[v], Y[v]], ...q); v = fwd ? A[e] : B[e] }
+    o.push([X[v], Y[v]]); return o.reverse().flat();
+  }
+
+  // ---- 遅れ。自分の便の記録 → 同じ系統の記録（少なければ、同じ時間帯の記録もまぜる） → なければ0
+  // 記録が8日より少ないあいだは、日を水ましする。水ましの日の遅れは、ほかの便の記録からえらぶ。そうしないと、全員に同じ遅れがあたり、結果が0人か100人のどちらかになる
+  const tries = n => n && n < 8 ? n * Math.ceil(16 / n) : Math.max(1, n);
+  function late(N, i, day) {
+    const key = i * 64 + day; let o = N.lateMemo.get(key); if (o) return o; const t = N.base.trips[i], n = t.arr.length; o = new Float64Array(n); N.lateMemo.set(key, o); const D = N.delays; if (!D || t.kind) return o;
+    let p = D.own[i] && day < N.real ? D.own[i][day] : -1; if (p == null || p < 0) { const h = Math.floor(t.dep[0] / 3600); let L = D.line[t.pat] || []; for (let q = 0; L.length < 5 && q < 20; q++) for (const e of q ? [h - q, h + q] : [h]) if (D.hour[e]) L = L.concat(D.hour[e]); if (!L.length) return N.rt && N.rt.has(i) ? pinned(N, t, N.rt.get(i), o) : o; p = L[hash(i, day, 5) % L.length] }
+    const q = D.profs[p], m = q.length / 2; for (let k = 0; k < n; k++) { const f = 1000 * k / (n - 1); let j = 0; while (j < m - 1 && q[j * 2 + 2] < f) j++; const a = q[j * 2], b = q[j * 2 + 2]; o[k] = Math.max(0, f <= a || j == m - 1 ? q[j * 2 + 1] : q[j * 2 + 1] + (q[j * 2 + 3] - q[j * 2 + 1]) * (f - a) / Math.max(1, b - a)) }
+    return N.rt && N.rt.has(i) ? pinned(N, t, N.rt.get(i), o) : o;
+  }
+  // ---- 今のバス。届いた場所（map/ima.js）から、便ごとの今の遅れを出す：その場所を、時刻表では何時に通るはずか、とくらべる
+  // → [{ i：便, x：はじめからの道のり m, k：次の停留所が何番目か（0 は、始発の停留所で待っている）, late, sec：その場所にいた時刻 }]
+  const OFF = 60, HOLD = [1800, 3600]; // OFF：道からこれより離れた場所（m）は使わない。HOLD：30分先までは今の遅れをそのまま効かせ、60分先までに、ふだんの遅れ方へもどす（12/20 の記録で決めた）
+  // 行きと帰りで同じ道を通る路線では、届く「さいごに通った停留所」が、ときどき反対の側に飛ぶ（12/21 の朝。そのままだと「5分早い」「27分おくれ」に見える）。そこで、同じ名前の停留所の側にもあてはめて、
+  // 3分より早く走っているように見える側は捨て、mem（Map。前に読んだ場所。読んだ分をここに足す）があれば、そこから続く側を使う（続く側が無ければ、そのバスは使わない）。
+  // 前に読んだ場所が無い時は、届いた停留所の側を信じる（12/20 の記録では、そのほうが当たった。帰りの側に飛んでいて、そのうえ早く見えない時は、まちがえる）
+  const EARLY = 180, BACK = 300, FAST = 20; // BACK・FAST：前に読んだ場所から、BACK m より後ろへもどった側と、秒速 FAST m より速く進み、そのうえ遅れが4分よりかわった側は使わない（場所だけ止まっていて、あとで追いつく時がある）
+  function spots(N, buses, date, mem) {
+    N.byId ||= N.base.byId ||= new Map(N.net.trips.map((t, i) => [t[3].slice(1), i])); const out = [], nm = N.net.names;
+    for (const b of buses) {
+      const i = N.byId.get(b.trip), now = jst(b.ts * 1000); if (i == null || !N.on[i] || N.base.trips[i].kind || now.date != date || !isFinite(b.lat + b.lon)) continue;
+      const t = N.base.trips[i], P = N.pats[t.pat], d = P.d, n = d.length, at = P.q.indexOf(b.seq); if (at < 0) continue; const p = xy(b.lon, b.lat), C = [];
+      for (let j = at, m = 0; m <= n; j = m++) { if (m && (j == at || nm[P.st[j]] != nm[P.st[at]])) continue; const x = onLine(N.net.shapes[P.s], p, d[Math.max(0, j - 1)], d[Math.min(n - 1, j + 3)]); if (x == null) continue;
+        let k = 0; if (x > 40) { k = 1; while (k < n && d[k] < x) k++; if (d[n - 1] - x < 40) k = n } const a = Math.max(0, Math.min(k, n - 1) - 1), u = Math.min(1, Math.max(0, (x - d[a]) / Math.max(1, d[a + 1] - d[a]))), late = now.sec - (k ? t.sd[a] + (t.sa[a + 1] - t.sd[a]) * u : t.sd[0]);
+        if (late >= -EARLY) C.push({ i, x, k, late, sec: now.sec, at: !m }) }
+      const w = mem && mem.get(i), dt = w ? now.sec - w.sec : -1, ok = dt >= 0 && dt < 900 && !(w.miss >= 2) ? C.filter(c => c.x >= w.x - BACK && (c.x <= w.x + BACK + dt * FAST || Math.abs(c.late - w.late) <= 240)) : C;
+      const s = ok.find(c => c.at) || ok.sort((a, b) => a.late - b.late)[0]; if (s) { delete s.at; out.push(s); if (mem) mem.set(i, s) } else if (w && C.length) mem.set(i, { ...w, miss: (w.miss || 0) + 1 }) // 3回続けて合わなければ、前に読んだ場所のほうがまちがっていたとみて、届いた停留所の側にもどす
+    } return out;
+  }
+  function onLine(S, [x, y], lo, hi) { // 線の lo〜hi m の間で、(x,y) に一番近い所の道のり。OFF より遠ければ null
+    let at = 0, best = null, m = OFF; for (let j = 2; j < S.length && at < hi + 1; j += 2) { const vx = S[j] - S[j - 2], vy = S[j + 1] - S[j - 1], L = Math.hypot(vx, vy); if (L && at + L > lo - 1) { const u = Math.min(1, Math.max(0, Math.max((lo - at) / L, Math.min((hi - at) / L, ((x - S[j - 2]) * vx + (y - S[j - 1]) * vy) / L / L)))), q = Math.hypot(S[j - 2] + vx * u - x, S[j - 1] + vy * u - y); if (q < m) { m = q; best = at + L * u } } at += L } return best;
+  }
+  // 今の遅れを知っている N。t0 は、家を出る時刻。「もしも」の100人に、どの人も今の場所にいるバスをわたす。そこから先の遅れ方は、ふだんの記録から1人ずつちがう
+  function now(N, L, t0) {
+    const M = { ...N, trips: N.trips.slice(), rt: new Map(L.map(s => [s.i, { ...s, t0 }])), lateMemo: new Map };
+    for (const { i } of L) { // 行き方をさがす時は、来そうな時刻を使う。乗る時刻は、早めに来た時（1割目）で見る
+      const t = N.base.trips[i], Q = Array.from({ length: M.days }, (_, d) => times(M, i, d)), mid = (f, k, u) => Q.map(q => q[f][k]).sort((a, b) => a - b)[M.days * u | 0]; M.trips[i] = { ...t, arr: t.arr.map((_, k) => Math.ceil(mid('arr', k, .5))), dep: t.dep.map((_, k) => Math.floor(mid('dep', k, .1))) }
+    } return M;
+  }
+  function pinned(N, t, s, o) { // ふだんの遅れ o を、今の遅れに合わせてずらす
+    const d = N.pats[t.pat].d, n = o.length, k = s.k, a = Math.max(0, Math.min(k, n - 1) - 1), here = k ? o[a] + (o[a + 1] - o[a]) * Math.min(1, Math.max(0, (s.x - d[a]) / Math.max(1, d[a + 1] - d[a]))) : o[0], gap = k ? s.late - here : Math.max(0, s.late) - here; // 始発で待っているバスは、時刻どおり（すぎていれば今）に出るとみる。ふだんの遅れ方は始発で4分ほどおそく出るが、12/21 朝の本物はどれも時刻どおりだった
+    for (let j = 0; j < n; j++) if (j < k) o[j] = Math.min(o[j] + gap, Math.min(s.sec, s.t0) - 1 - t.sd[j]); else { const w = Math.min(1, Math.max(0, (HOLD[1] - (t.sa[j] + o[j] - s.sec)) / (HOLD[1] - HOLD[0]))); o[j] = Math.max(0, o[j] + gap * w, s.sec + Math.max(0, d[j] - s.x) / 14 - t.sa[j]) } return o; // 時速50km より速くは着かない
+  }
+  // その日の、本当の時刻。holds は待たせたバス [{trip, k, sec}]。sec は、日ごとの数の並びでもよい
+  function times(N, i, day, holds) {
+    const t = N.trips[i], L = late(N, i, day), n = L.length, arr = new Float64Array(n), dep = new Float64Array(n); let add = 0;
+    for (let k = 0; k < n; k++) { arr[k] = Math.max(t.sa[k] + L[k] + add, k ? dep[k - 1] : 0); if (holds) for (const h of holds) if (h.trip == i && h.k == k) add += h.sec.length ? h.sec[day] : h.sec; dep[k] = Math.max(t.sd[k] + L[k] + add, arr[k]) }
+    return { arr, dep };
+  }
+  const clock = (N, holds) => { const m = new Map; return (i, day) => { const k = i * 64 + day; return m.get(k) || m.set(k, times(N, i, day, holds)).get(k) } };
+
+  // ---- 時刻表を信じて、一番早く着く行き方（乗る回数ごとに広げる。RAPTOR）
+  function plan(N, t0, src, dstW, { v = APP, ban = null, rounds = 6 } = {}) {
+    const { nS, at, pats, trips, foot } = N, best = new Float64Array(nS).fill(Infinity), tp = new Float64Array(nS).fill(Infinity), lab = new Array(nS), lp = new Array(nS); let mark = new Set, goal = Infinity, end = null;
+    for (const [s, d] of src) { const t = t0 + d / v; if (t < best[s]) { best[s] = tp[s] = t; lp[s] = lab[s] = { s, start: d }; mark.add(s) } }
+    for (let r = 0; r < rounds && mark.size; r++) {
+      const Q = new Map; for (const s of mark) { const L = at[s]; for (let i = 0; i < L.length; i += 2) { const p = L[i]; if (ban && ban[pats[p].r]) continue; const k = Q.get(p); if (k == null || L[i + 1] < k) Q.set(p, L[i + 1]) } } const next = new Set, rode = [];
+      for (const [pi, k0] of Q) {
+        const p = pats[pi], st = p.st, n = st.length; let cur = -1, T = null, bk = 0, bl = null;
+        for (let k = k0; k < n; k++) {
+          const s = st[k]; if (cur >= 0) { const a = T.arr[k]; if (a + dstW[s] / v < goal) { goal = a + dstW[s] / v; end = { s, trip: cur, b: bk, a: k, prev: bl, last: dstW[s] } } if (a < best[s] && a < goal) { best[s] = a; lab[s] = { s, trip: cur, b: bk, a: k, prev: bl }; next.add(s); rode.push(s) } }
+          if (k < n - 1 && tp[s] < Infinity && (cur < 0 || tp[s] <= T.dep[k])) { let f = -1, fd = cur < 0 ? Infinity : T.dep[k]; for (const i of p.trips) { const d = trips[i].dep[k]; if (d >= tp[s] && d < fd) { fd = d; f = i } } if (f >= 0) { cur = f; T = trips[f]; bk = k; bl = lp[s] } }
+        }
+      }
+      for (const s of rode) { const L = lab[s]; if (L.trip == null) continue; const a = trips[L.trip].arr[L.a]; for (const [q, d] of foot[s]) { const t = a + d / v; if (t < best[q] && t < goal) { best[q] = t; lab[q] = { s: q, from: s, walk: d, prev: L }; next.add(q) } } }
+      for (const s of next) { tp[s] = best[s]; lp[s] = lab[s] } mark = next;
+    }
+    if (!end) return null; const legs = [{ end: end.last, s: end.s }]; for (let L = end; L; L = L.prev) legs.push(L.trip != null ? { trip: L.trip, b: L.b, a: L.a } : L.from != null ? { from: L.from, s: L.s, walk: L.walk } : { s: L.s, start: L.start });
+    return { arr: goal, legs: tidy(N, legs.reverse(), t0, src, v) };
+  }
+  // 着く時刻が同じなら、人がふつうに選ぶ形にする。乗る便は変えず、乗る所と乗りかえる所を、よゆうが一番長い所へ移す
+  // （早く着くことだけを見ると、遠い停留所まで歩いて、出発地を通るバスに乗る、という答えも出るため）
+  function tidy(N, legs, t0, src, v) {
+    const R = legs.filter(l => l.trip != null).map(l => ({ ...l })), T = l => N.trips[l.trip], st = l => N.pats[T(l).pat].st, n = R.length, WALK = 1.5; if (!n) return legs;
+    const from = new Map(src); let s0 = st(R[0])[R[0].b], d0 = legs[0].start;
+    for (let pass = 0, moved = true; moved && pass < 3; pass++) {
+      moved = false; const A = R[0], f = (k, d) => T(A).dep[k] - WALK * d / v; let m = f(A.b, d0);
+      for (let k = 0; k < A.a; k++) { const d = from.get(st(A)[k]); if (d != null && t0 + d / v <= T(A).dep[k] && f(k, d) > m + .5) { m = f(k, d); A.b = k; s0 = st(A)[k]; d0 = d; moved = true } }
+      for (let i = 1; i < n; i++) { // 前の便を a で降りて、次の便に k で乗る
+        const A = R[i - 1], B = R[i], at = new Map, gap = (a, k, d) => T(B).dep[k] - T(A).arr[a] - WALK * d / v; st(B).forEach((s, k) => { if (k < B.a) (at.get(s) || at.set(s, []).get(s)).push(k) });
+        const way = (x, y) => x == y ? 0 : (N.foot[x].find(q => q[0] == y) || [0, Infinity])[1]; let best = gap(A.a, B.b, way(st(A)[A.a], st(B)[B.b]));
+        for (let a = A.b + 1; a < st(A).length; a++) { const x = st(A)[a]; for (const [y, d] of [[x, 0], ...N.foot[x]]) for (const k of at.get(y) || []) if (T(A).arr[a] + d / v <= T(B).dep[k] && gap(a, k, d) > best + .5) { best = gap(a, k, d); A.a = a; B.b = k; moved = true } }
+      }
+    }
+    const out = [{ s: s0, start: d0 }]; R.forEach((l, i) => { if (i) { const x = st(R[i - 1])[R[i - 1].a], y = st(l)[l.b]; if (x != y) out.push({ from: x, s: y, walk: N.foot[x].find(q => q[0] == y)[1] }) } out.push(l) });
+    out.push(legs[legs.length - 1]); return out;
+  }
+
+  // 赤＝乗りそこねてから、実際に次に乗るまで15分以上
+  function redAt(seg) { for (let i = 0; i < seg.length; i++) if (seg[i][0] == 2) { const n = seg.slice(i).find(s => s[0] == 3); if (n && n[1] - seg[i][1] >= RED) return seg[i][1] } return null }
+  // ---- 1人の1日。seg：[0歩く,t0,t1,道] [1待つ,t0,t1,停留所] [2乗りそこね,t,t,停留所,便,何番目] [3乗る,t0,t1,便,乗る所,降りる所]
+  function run(W, me, legs) {
+    const { N, dstW, real, road, total, again, miss } = W, seg = []; let t = me.t, q = legs, tries = 0, at0 = -1;
+    const walk = (a, b, d) => { if (d > 1) { const e = t + d / me.v; seg.push([0, t, e, road(a, b)]); t = e } };
+    if (q == 'walk') { walk(-1, -2, total); return { seg, end: t, red: null } }
+    for (; ;) {
+      let ok = true;
+      for (const L of q) {
+        if (L.start != null) { if (L.start > 1) walk(at0, L.s, L.start) } else if (L.walk != null) walk(L.from, L.s, L.walk); else if (L.end != null) walk(L.s, -2, L.end);
+        else {
+          const s = N.pats[N.trips[L.trip].pat].st[L.b], r = real(L.trip, me.day), go = r.dep[L.b];
+          if (t > go) { seg.push([2, t, t, s, L.trip, L.b, t - go]); ok = false; if (miss && !tries && L.trip == miss.trip && L.b == miss.k && miss.next) { tries++; if (miss.next == 'walk') { walk(s, -2, dstW[s]); return { seg, end: t, red: redAt(seg) } } at0 = s; q = miss.next; break }
+            const p = ++tries > 8 ? null : again(s, t), w = dstW[s] / me.v;
+            if (w < Infinity && (!p || t + w < p.arr)) { walk(s, -2, dstW[s]); return { seg, end: t, red: redAt(seg) } }
+            if (!p) { seg.push([1, t, 30 * 3600, s]); return { seg, end: null, red: redAt(seg) ?? t } } at0 = s; q = p.legs; break }
+          if (go > t) seg.push([1, t, go, s]); t = r.arr[L.a]; seg.push([3, go, t, L.trip, L.b, L.a]);
+        }
+      }
+      if (ok) break;
+    }
+    return { seg, end: t, red: redAt(seg) };
+  }
+  const person = (N, kind, t0, i, scout, jit = 180) => { // jit：出発を何秒までずらすか
+    const r = rng(kind, i, scout ? 9 : 1), [m, sd] = KIND[kind]; return { t: t0 + Math.round(r() * jit), v: Math.max(m * .6, m + sd * gauss(r)) / 60, day: i % N.days, pick: r() } };
+
+  // 出発地と行き先の道、使える停留所
+  function ends(N, o, d) {
+    const a = snap(N, o), b = snap(N, d); if (!a || !b) return null; const ow = walkFrom(N, a.node, FAR), dw = walkFrom(N, b.node, FAR);
+    const near = w => { const L = stopsNear(N, w, FAR), m = Math.min(...L.map(q => q[1])), r = Math.max(NEAR, m + 300); return L.filter(q => q[1] <= r) };
+    return { a, b, ow, dw, total: ow.dist[b.node], src: near(ow), dstW: perStop(N, near(dw)) };
+  }
+  // 時刻表どおりなら due までに着ける、一番おそい出発（分の単位）。歩くのがおそい日でも乗れるように、ばらつきの2つぶん おそい速さで見る
+  // 間に合う便がない時は、一番早く着く行き方を soon をつけて返す
+  function latest(N, { o, d, due, kind }) {
+    const E = ends(N, o, d); if (!E) return null; const v = (KIND[kind][0] - 2 * KIND[kind][1]) / 60, arr = m => { const p = plan(N, m * 60, E.src, E.dstW, { v }); return Math.min(p ? p.arr : Infinity, E.total <= FAR ? m * 60 + E.total / v : Infinity) };
+    const find = due => { let a = 4 * 60, b = Math.floor(due / 60) + 1; if (arr(a) > due) return null; while (b - a > 1) { const m = a + b >> 1; arr(m) <= due ? a = m : b = m } return { t0: a * 60, arr: arr(a) } };
+    const q = find(due); if (q) return q; const first = arr(4 * 60); return first < Infinity ? { ...find(first), soon: true } : null;
+  }
+  // 予約の時刻 due で見なおす。赤＝due に着いていない人。赤くなる時は、一番長く待つことになった乗りそこね（なければ due）
+  function judge(r, due) {
+    for (const p of r.people) {
+      p.red = null; if (p.end != null && p.end <= due) continue; let top = -1; p.red = due;
+      p.seg.forEach((s, i) => { if (s[0] != 2) return; const n = p.seg.slice(i).find(q => q[0] == 3), w = n ? n[1] - s[1] : 1e9; if (w > top) { top = w; p.red = s[1] } });
+    } return r;
+  }
+
+  // ---- 400人。keep と plans を渡すと、行き方は前のまま（バスを待たせたとき用）
+  function crowd(N, { o, d, t0, kind, holds = null, keep = null, plans = null, jit = 180, n = PEOPLE, miss = null }) {
+    const E = ends(N, o, d); if (!E) return null; const { a, b, ow, dw, total, src, dstW } = E, paths = [], pix = new Map, trees = new Map;
+    const road = (f, g) => { const k = f + '_' + g; let i = pix.get(k); if (i != null) return i; let P; const S = s => [N.S[s * 2], N.S[s * 2 + 1]];
+      if (f == -1) P = g == -2 ? trace(N, ow, b.node) : [...trace(N, ow, N.node[g]), ...S(g)]; else if (g == -2) { const q = trace(N, dw, N.node[f]); P = [...S(f)]; for (let j = q.length - 2; j >= 0; j -= 2) P.push(q[j], q[j + 1]) }
+      else if (N.node[f] < 0 || N.node[g] < 0) P = [...S(f), ...S(g)]; else { if (!trees.has(f)) trees.set(f, walkFrom(N, N.node[f], FOOT)); P = [...S(f), ...trace(N, trees.get(f), N.node[g]), ...S(g)] }
+      paths.push(P); pix.set(k, i = paths.length - 1); return i };
+    // 乗りそこねたあとの行き方。自分の歩く速さはわかっている。20秒きざみで覚えておき、同じ計算をくり返さない
+    const memo = new Map, v0 = KIND[kind][0] / 60, again = (s, t) => { const q = Math.ceil(t / 20), k = s * 8192 + q; if (!memo.has(k)) memo.set(k, plan(N, q * 20, [[s, 0], ...N.foot[s]], dstW, { v: v0 })); return memo.get(k) };
+    const W = { N, dstW, real: clock(N, holds), road, total, again, miss };
+    if (!plans) {
+      plans = []; const seen = new Set, add = (legs, sig) => { if (!seen.has(sig)) { seen.add(sig); plans.push({ legs }) } }, own = KIND[kind][0] / 60; if (total <= FAR) add('walk', 'walk');
+      for (let i = 0; i < 90; i++) { const r = rng(kind, i, 77), ban = i < 4 ? null : Uint8Array.from({ length: N.nR }, () => r() < .22 ? 1 : 0), p = plan(N, t0 + (i < 4 ? i * 60 : r() * 180), src, dstW, { v: i & 1 ? own : Math.min(APP, own * 1.15), ban }); if (p) add(p.legs, JSON.stringify(p.legs)) }
+      const W0 = { ...W, real: holds ? clock(N, null) : W.real }, sc = Array.from({ length: SCOUT }, (_, i) => person(N, kind, t0, i, 1, jit));
+      for (const p of plans) { const e = sc.map(m => { const r = run(W0, m, p.legs); return r.end == null ? NEVER : r.end - t0 }).sort((x, y) => x - y); p.q80 = e[SCOUT * .8 | 0] }
+      plans.sort((x, y) => x.q80 - y.q80); plans = plans.slice(0, 24);
+    }
+    const q0 = plans.length ? plans[0].q80 : 0, tau = Math.max(40, Math.min(240, q0 * .06)), weight = plans.map(p => Math.exp(-(p.q80 - q0) / tau)), first = plans.map(p => p.legs == 'walk' ? null : [p.legs[0].start, N.trips[p.legs[1].trip].dep[p.legs[1].b]]), people = [];
+    for (let i = 0; i < n; i++) {
+      const me = person(N, kind, t0, i, 0, jit); let j = keep ? keep[i] : -1; if (miss && miss.start != null) me.t = W.real(miss.trip, me.day).dep[miss.k] + GONE - miss.start / me.v;
+      if (!keep && plans.length) { const w = weight.map((v, k) => first[k] && me.t + first[k][0] / me.v > first[k][1] ? 0 : v); let s = w.reduce((x, y) => x + y, 0) * me.pick; if (s > 0) { for (j = 0; j < w.length - 1 && (s -= w[j]) > 0; j++); } }
+      let legs = j >= 0 ? plans[j].legs : (plan(N, me.t, src, dstW, { v: me.v }) || {}).legs; const r = legs ? run(W, me, legs) : { seg: [[2, me.t, me.t, -1, -1, 0, 0], [1, me.t, 30 * 3600, -1]], end: null, red: me.t }; r.plan = j; r.day = me.day; if (r.end == null && r.red == null) r.red = r.seg[0][1]; people.push(r);
+    }
+    return { o: [a.x, a.y], d: [b.x, b.y], t0, kind, people, plans, paths };
+  }
+  // 間に合った人の中で、一番多い行き方。rides：乗った便 [便, 乗る所, 降りる所]
+  function main(N, r) {
+    const sig = p => p.seg.filter(s => s[0] == 3).map(s => s.slice(3, 6).join('_')).join('/'), c = new Map; for (const p of r.people) if (p.red == null && p.plan >= 0) { const k = sig(p), e = c.get(k) || c.set(k, { n: 0, p }).get(k); e.n++ }
+    for (const { p } of [...c.values()].sort((x, y) => y.n - x.n)) { const legs = r.plans[p.plan].legs, rides = legs == 'walk' ? [] : legs.filter(l => l.trip != null).map(l => [l.trip, l.b, l.a]); return rides.map(x => x.join('_')).join('/') == sig(p) ? { legs, rides } : null } return null;
+  }
+  // 目ざした行き方。間に合った人がいればその中で、いなければ全員の中で、一番多いもの
+  function course(N, r) {
+    const w = main(N, r); if (w) return w; const c = new Map; for (const p of r.people) if (p.plan >= 0) c.set(p.plan, (c.get(p.plan) || 0) + 1); const top = [...c].sort((x, y) => y[1] - x[1])[0]; if (!top) return null;
+    const legs = r.plans[top[0]].legs; return { legs, rides: legs == 'walk' ? [] : legs.filter(l => l.trip != null).map(l => [l.trip, l.b, l.a]) };
+  }
+  // 乗る所ごとに、乗りものが出るまで何秒のこして来たか（おそい順）。0より小さい人は、乗りおくれた人。そこまで来ていない人は入れない
+  const spare = (r, rides) => rides.map(([trip, k]) => { const L = []; for (const p of r.people) { let t = r.t0; for (const s of p.seg) { if (s[0] == 3) { if (s[3] == trip && s[4] == k) { L.push(s[1] - t); break } t = s[2] } else if (s[0] == 0) t = s[2]; else if (s[0] == 2 && s[4] == trip && s[5] == k) { L.push(-Math.max(.001, s[6])); break } } } return L.sort((x, y) => x - y) });
+  // 1本目に乗れる、一番おそい出発（分の単位）。歩くのがおそい日でも乗れるように見る（latest と同じ）
+  // 出る時刻：乗るバスに、おそめに歩いても間に合う時刻。今の遅れを見ている時は、安全なほうにそろえる（12/21 の朝、遅れを取りもどしたバスに乗りおくれる答えが多かった）
+  //  時刻表の時刻がまだ先：それよりおそくはしない。すぎている（遅れているバスに、まだ乗れる時）：1分のゆとりをとる
+  const leave = (N, legs, kind) => { const l = legs.find(l => l.trip != null), r = N.rt && N.rt.get(l.trip), plan = N.base.trips[l.trip].sd[l.b], d = N.trips[l.trip].dep[l.b], at = !r ? d : plan > r.t0 ? Math.min(d, plan) : d - 60; return Math.floor((at - legs[0].start * 60 / (KIND[kind][0] - 2 * KIND[kind][1])) / 60) * 60 };
+  // もし、legs の i 番目の乗りものに乗りおくれたら。前の乗りもの（1本目なら、家を出るの）がおくれて、そのバスが出てすぐに来たことにする。
+  // 選べる次の手を、それぞれ n 人で試し、おそく着いた場合（9割目の人）でも早い順にならべる。wait：同じ路線の次を待つ手。slack：前の乗りものが何秒おくれるまでなら、乗りつげるか
+  function missed(N, { o, d, t0, kind, legs, i, due, n = 100 }) {
+    const E = ends(N, o, d), R = legs.filter(l => l.trip != null), { trip, b: k } = R[i], own = N.pats[N.trips[trip].pat], s = own.st[k], go = N.trips[trip].dep[k], [m, sd] = KIND[kind], v = m / 60, real = clock(N, null); let holds = null, slack = null, start = null;
+    if (i) {
+      const A = R[i - 1], x = N.pats[N.trips[A.trip].pat].st[A.a], w = x == s ? 0 : N.foot[x].find(q => q[0] == s)[1]; slack = Math.max(0, go - N.trips[A.trip].arr[A.a] - w * 60 / (m - 2 * sd));
+      holds = [{ trip: A.trip, k: Math.max(0, A.b - 1), sec: Array.from({ length: N.days }, (_, day) => Math.max(0, real(trip, day).dep[k] + GONE - real(A.trip, day).arr[A.a] - w * 60 / (m + 2 * sd))) }];
+    } else start = legs[0].start;
+    // 1本目に乗りおくれた時は、出発地と同じく、1200m まで歩いて行ける停留所もさがす（450m だと、ものさしに出ている行き方を、次の手で見落とすことがあった）
+    const O = new Map, trips = p => p.legs.filter(l => l.trip != null), r1 = l => N.pats[N.trips[l[0].trip].pat].r, near = !i && N.node[s] >= 0 ? stopsNear(N, walkFrom(N, N.node[s], NEAR), NEAR) : [[s, 0], ...N.foot[s]], find = ban => { const p = plan(N, go + 60, near, E.dstW, { v, ban: ban && Uint8Array.from({ length: N.nR }, (_, r) => ban(r) ? 1 : 0) }); if (p) { const l = trips(p), k = l.map(x => x.trip).join('/'); if (!O.has(k)) O.set(k, { legs: p.legs, rides: l.length, wait: r1(l) == own.r }); return r1(l) } };
+    const f = find(null); if (f != null) { find(r => r != own.r); const g = find(r => r == f); if (g != null) find(r => r == f || r == g) } if (E.dstW[s] < Infinity) O.set('walk', { legs: 'walk', rides: 0, wait: false }); if (!O.size) O.set('', { legs: null, rides: 0, wait: false });
+    const opts = [...O.values()]; for (const q of opts) { q.r = judge(crowd(N, { o, d, t0, kind, jit: 0, n, holds, plans: [{ legs }], keep: Array(n).fill(0), miss: { trip, k, start, next: q.legs } }), due); const e = q.r.people.map(p => p.end ?? 1e9).sort((x, y) => x - y); q.late = e[n * .9 | 0]; q.mid = e[n >> 1] }
+    const best = Math.min(...opts.map(q => q.late)), top = opts.filter(q => q.late <= best + 120).sort((x, y) => x.rides - y.rides || x.mid - y.mid)[0]; opts.sort((x, y) => (y == top) - (x == top) || y.wait - x.wait || x.late - y.late);
+    return { trip, k, stop: s, slack, holds, opts: opts.slice(0, 3) };
+  }
+  // 一番たくさんの人が、赤くなるきっかけになったバスと停留所
+  function worst(r) {
+    const c = new Map; for (const p of r.people) if (p.red != null) for (const s of p.seg) if (s[0] == 2 && s[1] == p.red && s[4] >= 0) { const k = s[4] + '_' + s[5], q = c.get(k) || c.set(k, { trip: s[4], k: s[5], stop: s[3], n: 0, by: [] }).get(k); q.n++; q.by.push(s[6]) }
+    let m = null; for (const q of c.values()) if (!m || q.n > m.n) m = q; if (m) m.by.sort((a, b) => a - b); return m;
+  }
+  return { KX, KY, BOX, KIND, RED, xy, rng, load, day, later, week, jst, spots, now, ends, snap, walkFrom, stopsNear, perStop, late, times, plan, run, latest, judge, crowd, worst, main, course, spare, leave, missed, recorded };
+})();
+if (typeof module != 'undefined') module.exports = Core;
+</script><script id="work" type="text/plain">// 計算係。画面を止めないように、別の場所で動かす
+let N; const base = [null, null, null];
+onmessage = ({ data: m }) => {
+  if (m.load) { N = Core.day(Core.load(m.load.net, m.load.roads, m.load.delays), m.load.date); postMessage({ ready: 1 }); return }
+  for (const kind of m.kinds) {
+    const b = m.holds && base[kind], r = Core.crowd(N, { o: m.o, d: m.d, t0: m.t0, kind, holds: m.holds, jit: m.jit, ...(b ? { keep: b.people.map(p => p.plan), plans: b.plans } : {}) });
+    if (r && !m.holds && !m.live) base[kind] = r; postMessage({ id: m.id, tag: m.tag, kind, r: r && { ...r, plans: null } })
+  }
+};
+</script>
+<script>const NOISE=`
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return vn(p)*.5+vn(p*2.13+7.1)*.28+vn(p*4.31+3.7)*.22;}`;
+const PAL=`uniform vec3 cTop,cMid,cHor,cSeaN,cSeaF,cField,cForL,cForD,cMist,cTrail;uniform float uNight,uT;`;
+const SH={
+quad:`#version 300 es
+in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}`,
+// 空：木版のぼかし
+sky:`#version 300 es
+precision highp float;in vec2 v;out vec4 o;${PAL}uniform vec2 uR;uniform float uHor;uniform vec3 uSun;uniform vec3 uSunC;uniform float uMoon;${NOISE}
+void main(){vec2 p=v*uR;float y=(v.y-uHor)/(1.-uHor);y=clamp(y,0.,1.);
+ float w=(vn(vec2(v.x*3.,v.y*5.))-.5)*.06;float q=y+w;
+ vec3 c=mix(cHor,cMid,smoothstep(.0,.42,q));c=mix(c,cTop,smoothstep(.34,.98,q));
+ c=mix(c,cTop*.62,smoothstep(.86,1.02,q+.03*vn(vec2(v.x*40.,3.)))*.8); // 一文字ぼかし
+ vec2 s=uSun.xy*uR;float d=length(p-s)/uSun.z;float hz=exp(-pow(abs(p.y-s.y)/(uR.y*.10),2.))*exp(-pow(abs(p.x-s.x)/(uR.x*.30),2.));
+ c=mix(c,uSunC,.34*hz*(1.-.55*uMoon));c=mix(c,uSunC,.22*smoothstep(3.6,1.,d));
+ // 雲：横に長い版木の形
+ float cl=fb(vec2(v.x*2.1+uT*.004,y*13.+2.))+.18*vn(vec2(v.x*9.,y*30.));float band=smoothstep(.02,.2,y)*smoothstep(.75,.35,y);
+ float m=smoothstep(.69,.705,cl*(.72+.5*band));vec3 cc=mix(mix(cHor,vec3(1.),.22),cMid,smoothstep(.1,.5,y));cc=mix(cc,uSunC,.22*hz);c=mix(c,cc,m*band*.62);
+ float disc=smoothstep(1.03,.985,d);c=mix(c,uSunC,disc);
+ if(uMoon>.01){float mk=vn(p/uSun.z*2.3+9.)*.16;c=mix(c,uSunC*(1.-mk*.5),disc*uMoon);}
+ vec2 g=floor(p/3.);float st=step(.9978,h1(g))*smoothstep(.25,.8,y)*uNight*(.5+.5*sin(uT*1.7+h1(g+3.)*40.));c+=st*.55*(1.-disc);
+ o=vec4(c,1.);}`,
+land:`#version 300 es
+precision highp float;in vec2 a;out vec3 w;uniform mat4 uVP;uniform sampler2D uH;uniform vec4 uE;uniform vec3 uCam;uniform float uC,uEX;
+void main(){vec2 p=mix(uE.xy,uE.zw,a);float h=max(texture(uH,a).r*uEX*.001,.003);vec3 q=vec3(p.x,h,-p.y);w=q;float d=distance(q.xz,uCam.xz);q.y-=uC*d*d;gl_Position=uVP*vec4(q,1.);}`,
+landF:`#version 300 es
+precision highp float;in vec3 w;out vec4 o;${PAL}uniform sampler2D uH,uM,uW;uniform vec4 uE,uWE;uniform vec3 uCam,uL;uniform float uEX;${NOISE}
+void main(){vec2 p=vec2(w.x,-w.z),uv=(p-uE.xy)/(uE.zw-uE.xy);vec4 m=texture(uM,uv);if(m.r<.5)discard;
+ vec2 e=vec2(1./1024.,1./672.);float k=uEX*.001;float hl=texture(uH,uv-vec2(e.x,0)).r*k,hr=texture(uH,uv+vec2(e.x,0)).r*k,hd=texture(uH,uv-vec2(0,e.y)).r*k,hu=texture(uH,uv+vec2(0,e.y)).r*k;
+ vec2 ex=(uE.zw-uE.xy)*e*2.;vec3 n=normalize(vec3(-(hr-hl)/ex.x,1.,(hu-hd)/ex.y));float h=texture(uH,uv).r,sl=1.-n.y;float dist=distance(w,uCam);
+ float tuft=fb(p*7.)*.55+fb(p*21.)*.45;float forest=smoothstep(.02,.07,sl+smoothstep(18.,60.,h)*.12+(tuft-.5)*.03);
+ float l=dot(n,uL)+(tuft-.5)*.42+(vn(p*60.)-.5)*.16*smoothstep(16.,6.,dist);
+ vec3 fo=mix(cForD,cForL,smoothstep(.30,.36,l));fo=mix(fo,mix(cForL,cHor,.28),smoothstep(.70,.75,l));fo=mix(fo,cForD*.82,smoothstep(.10,.06,l)*.7);
+ // 田畑：区画ごとに少しずつちがう色
+ vec2 r=mat2(.94,.34,-.34,.94)*p*5.5;vec2 ci=floor(r+.25*vec2(vn(r*.4),vn(r*.4+9.)));float pl=h1(ci);vec2 cf=abs(fract(r)-.5);float ln=smoothstep(.46,.5,max(cf.x,cf.y))*smoothstep(18.,7.,dist);
+ vec3 fi=cField*(0.93+.14*pl);fi=mix(fi,cForL,step(.74,pl)*.42);fi=mix(fi,cForD,ln*.22);fi*=.97+.06*vn(vec2(r.x*9.,r.y*1.5));
+ vec3 c=mix(fi,fo,forest);
+ c=mix(c,cTrail*.96,m.b*.34*(1.-.45*uNight)); // ふだんの路線
+ float far=smoothstep(14.,42.,dist);c=mix(c,mix(cMid,cHor,.55),far*.72);
+ vec2 wu=(p-uWE.xy)/(uWE.zw-uWE.xy);if(wu.x>0.&&wu.x<1.&&wu.y>0.&&wu.y<1.){vec4 t=texture(uW,wu);float g=(vn(p*55.)-.5)*.34+(vn(p*17.)-.5)*.16;
+  float b=smoothstep(.22,.42,t.g+g*.8);c=mix(c,mix(vec3(.45,.20,.13),vec3(.36,.13,.14),uNight),b*.8);
+  float q=t.r+g*min(1.,t.r*3.)*.7;float a=smoothstep(.10,.36,q);float ed=smoothstep(.05,.13,q)*(1.-smoothstep(.13,.36,q));c=mix(c,cForD*.75,ed*.55);c=mix(c,cTrail*(.95+.08*vn(p*90.)),a);}
+ o=vec4(c,1.);}`,
+sea:`#version 300 es
+precision highp float;in vec2 a;out vec3 w;uniform mat4 uVP;uniform vec3 uCam;uniform float uC;
+void main(){vec3 q=vec3(uCam.x+a.x,0.,uCam.z+a.y);w=q;float d=length(a);q.y-=uC*d*d;gl_Position=uVP*vec4(q,1.);}`,
+seaF:`#version 300 es
+precision highp float;in vec3 w;out vec4 o;${PAL}uniform sampler2D uM;uniform vec4 uE;uniform vec3 uCam,uSun,uSunC,uFw;uniform vec2 uR;uniform float uMoon,uLamps;uniform vec4 uGl;${NOISE}
+void main(){vec2 p=vec2(w.x,-w.z),uv=(p-uE.xy)/(uE.zw-uE.xy);vec4 m=(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)?texture(uM,uv):vec4(0.);
+ vec2 d=w.xz-uCam.xz;float f=dot(d,uFw.xz),s=dot(d,vec2(-uFw.z,uFw.x)),L=log2(max(length(d),.2));
+ vec3 c=mix(cSeaN,cSeaF,smoothstep(3.1,5.7,L+(vn(p*.35)-.5)*.5));
+ float shore=smoothstep(.0,.62,m.g);c=mix(c,mix(cSeaN,cSeaF,.75)*1.06,shore*.55); // 岸のぼかし
+ float row=L*46.;float id=floor(row);float x=s/length(d)*26.;float wv=vn(vec2(x+id*3.7+uT*.10,id))*.7+vn(vec2(x*3.1-uT*.17,id+5.))*.3;float ln=smoothstep(.5,.15,abs(fract(row)-.5));
+ c=mix(c,cSeaN*.74,smoothstep(.60,.66,wv)*ln*.42);c=mix(c,mix(cSeaF,vec3(1.),.35),smoothstep(.72,.77,vn(vec2(x*1.3+id*1.9-uT*.06,id*1.7)))*ln*.34);
+ float foam=smoothstep(.30,.36,m.g+(vn(p*16.+uT*.12)-.5)*.10)*(1.-smoothstep(.44,.5,m.g));c=mix(c,mix(vec3(.98,.96,.88),cSeaF,.45*uNight),foam*.62);
+ float sx=gl_FragCoord.x/uR.x;float gw=.018+.05*smoothstep(5.8,3.,L);float gl=exp(-pow((sx-uSun.x)/gw,2.))*step(.40,wv)*ln;c=mix(c,uSunC,gl*(.75-.2*uMoon));
+ float g2=exp(-pow((sx-uGl.x)/uGl.y,2.))*step(.36,wv)*ln;c=mix(c,vec3(1.,.83,.50),g2*uGl.z*.6);float g3=exp(-pow((sx-uGl.w)/uGl.y,2.))*step(.36,wv)*ln;c=mix(c,vec3(.98,.42,.30),g3*uLamps*.6);
+ o=vec4(c,1.);}`,
+// 家と乗り物（インスタンス）
+box:`#version 300 es
+precision highp float;in vec3 a;in vec3 n;in vec4 i0;in vec4 i1;in vec4 i2;out vec3 nv;out vec3 vl;out vec4 vc;out float vd;uniform mat4 uVP;uniform vec3 uCam;uniform float uC,uSz;
+void main(){vec3 q=a*vec3(i1.x,i1.z,i1.y)*uSz;float c=cos(i0.w),s=sin(i0.w);q=vec3(q.x*c+q.z*s,q.y,-q.x*s+q.z*c);nv=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);q+=i0.xyz;vl=a;vc=vec4(i2.rgb,i1.w);vd=distance(q,uCam);float d=distance(q.xz,uCam.xz);q.y-=uC*d*d;gl_Position=uVP*vec4(q,1.);}`,
+boxF:`#version 300 es
+precision highp float;in vec3 nv,vl;in vec4 vc;in float vd;out vec4 o;${PAL}uniform vec3 uL;uniform float uBus;${NOISE}
+void main(){float l=dot(normalize(nv),uL);vec3 roof=vc.rgb;vec3 tint=mix(vec3(1.),cMid*1.25+.12,.35+.45*uNight);vec3 c;float up=step(.25,nv.y);
+ if(uBus<.5){vec3 wall=mix(vec3(.95,.90,.78),vec3(.80,.74,.62),step(.3,l));c=mix(wall*(.72+.3*smoothstep(.1,.3,l)),roof*(.74+.4*smoothstep(.25,.45,l)),up)*tint*(1.-.42*uNight);
+  float lit=step(h1(vec2(vc.a,2.)),uNight*.75);c=mix(c,vec3(1.,.80,.42),(1.-up)*lit*step(.1,vl.y)*.92);c=mix(c,mix(cField,cForL,.35),smoothstep(6.,22.,vd)*.42*(1.-up*0.)*(1.-lit*.8));float far=smoothstep(14.,40.,vd);c=mix(c,mix(cMid,cHor,.5),far*.6);}
+ else{c=roof*(.75+.35*smoothstep(0.,.4,l))*mix(vec3(1.),tint,.5);c=mix(c,vec3(.97,.93,.82)*mix(1.,.62,uNight),step(.93,vl.y)*up*.85);float wd=step(.42,vl.y)*step(vl.y,.80)*(1.-up);float post=step(.14,fract(vl.x*5.+.5));c=mix(c,mix(vec3(.16,.22,.30),vec3(1.,.86,.50),clamp(uNight*1.6+.1,0.,1.)),wd*post*step(.5,vc.a));}
+ o=vec4(c,1.);}`,
+wear:`#version 300 es
+in vec4 a;out float t;uniform vec4 uWE;uniform float uS;out float al;void main(){vec2 u=(a.xy-uWE.xy)/(uWE.zw-uWE.xy);gl_Position=vec4(u*2.-1.,0.,1.);gl_PointSize=max(1.5,abs(a.z)*2.*uS);t=step(a.z,0.);al=a.w;}`,
+wearF:`#version 300 es
+precision highp float;in float t,al;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;float k=smoothstep(1.,.35,d)*al;o=vec4(k*(1.-t),k*t,0.,k);}`,
+post:`#version 300 es
+precision highp float;in vec2 v;out vec4 o;${PAL}uniform sampler2D uS,uD;uniform vec2 uR,uPx;uniform float uMist,uHor;${NOISE}
+float ld(vec2 u){float z=texture(uD,u).r*2.-1.;return 2.*.08*260./(260.+.08-z*(260.-.08));}
+float cap(vec2 p,vec2 a,float L,float r){p-=a;p.x-=clamp(p.x,0.,L);return length(p)-r;}
+float gasumi(vec2 p,vec2 b,float s,float sg){ // すやり霞：丸い端の帯が段になって重なる
+ float d=1e3;for(int i=0;i<5;i++){float k=float(i);float L=(2.6-.46*k+1.1*h1(vec2(k,b.x)))*s;float x=b.x+sg*(.35*h1(vec2(k,3.))*s);d=min(d,cap(vec2((p.x-x)*sg,p.y-b.y-k*.215*s),vec2(-3.*s,0.),L+3.*s-.4*s,.118*s));}return d;}
+void main(){vec3 c=texture(uS,v).rgb;float d=ld(v);
+ vec2 e=uPx;float dl=ld(v-vec2(e.x,0)),dr=ld(v+vec2(e.x,0)),du=ld(v+vec2(0,e.y)),dd=ld(v-vec2(0,e.y));float lap=max(abs(dl+dr-2.*d),abs(du+dd-2.*d))/d;
+ float ink=smoothstep(.006,.03,lap)*smoothstep(60.,18.,d)*step(v.y,uHor+.2);ink*=.72+.4*vn(v*uR*.35);c=mix(c,mix(vec3(.11,.16,.23),vec3(.02,.04,.09),uNight),ink*.68);
+ vec2 p=v*uR/uR.y;float W=uR.x/uR.y;float s=.205*uMist;
+ float m1=gasumi(p,vec2(-.06,-.075+.004*sin(uT*.2)),s*1.12,1.),m2=gasumi(p,vec2(W+.04,-.085+.004*sin(uT*.17+2.)),s*1.05,-1.);
+ float ml=min(m1,m2);float px=1.2/uR.y;float a=smoothstep(px,-px,ml);float fade=mix(1.,.86,smoothstep(0.,-.09,ml));vec3 mc=cMist*(1.-.10*smoothstep(-.004,-.05,ml)+.05*vn(p*vec2(14.,120.)));float el=smoothstep(.0035,.0012,abs(ml+.0018));
+ c=mix(c,mc,a*fade*step(.001,uMist));c=mix(c,mix(cForD,cMid,.25),el*.5*step(.001,uMist));
+ float g=vn(v*uR*.9)*.5+vn(v*uR*vec2(.16,.9))*.5;c*=1.-.085*(g-.35);c+=(h1(v*uR+.5)-.5)*.018; // 紙のけば、ばれんの跡
+ o=vec4(c,1.);}`,
+spr:`#version 300 es
+in vec2 a;in vec4 i0;in vec4 i1;in vec4 i2;out vec2 v;out vec4 c;uniform vec2 uR;uniform vec2 uG;void main(){float cs=cos(i1.w),sn=sin(i1.w);vec2 q=vec2(a.x*.5*i0.z,(a.y*.5+.5-i1.z)*i0.w);q=vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);vec2 p=(i0.xy+q)/uR*2.-1.;gl_Position=vec4(p,0.,1.);v=(vec2(a.x*.5+.5,.5-a.y*.5)+i1.xy)/uG;c=i2;}`,
+sprF:`#version 300 es
+precision highp float;in vec2 v;in vec4 c;out vec4 o;uniform sampler2D uA;void main(){vec4 t=texture(uA,v);o=vec4(t.rgb*c.rgb,t.a)*c.a;}`,
+glowF:`#version 300 es
+precision highp float;in vec2 v;in vec4 c;out vec4 o;uniform vec2 uG;void main(){vec2 q=fract(v*uG)-.5;float d=length(q)*2.;float k=pow(max(0.,1.-d),2.2);o=vec4(c.rgb*k*c.a,0.);}`
+};
+
+// WebGL2 の小道具と、よく使う計算
+const cv = document.getElementById('gl'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+if (!gl) throw new Error('webgl2');
+const Q = new URLSearchParams(location.search), small = innerWidth < 700 || Q.has('lite'), calm = !window.FULL && matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mix = (a, b, u) => a + (b - a) * u, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (a, b, v) => { v = cl((v - a) / (b - a)); return v * v * (3 - 2 * v) }, ease = u => u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+const mix3 = (a, b, u) => a.map((v, i) => mix(v, b[i], u)), hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h) + s.slice(0, 160)); gl.attachShader(p, h) }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type] }
+  return { p, u, a: n => gl.getAttribLocation(p, n) }
+}
+let cur; const use = P => { cur = P; gl.useProgram(P.p) };
+const U = o => {
+  for (const k in o) {
+    const e = cur.u[k]; if (!e) continue; const [l, t] = e, v = o[k];
+    t == gl.FLOAT ? gl.uniform1f(l, v) : t == gl.FLOAT_VEC2 ? gl.uniform2fv(l, v) : t == gl.FLOAT_VEC3 ? gl.uniform3fv(l, v) : t == gl.FLOAT_VEC4 ? gl.uniform4fv(l, v) : t == gl.FLOAT_MAT4 ? gl.uniformMatrix4fv(l, false, v) : gl.uniform1i(l, v)
+  }
+};
+const buf = (d, t = gl.ARRAY_BUFFER, m = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, m); return b };
+function tex(w, h, int, fmt, type, data, f = gl.LINEAR) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  data instanceof HTMLCanvasElement ? gl.texImage2D(gl.TEXTURE_2D, 0, int, fmt, type, data) : gl.texImage2D(gl.TEXTURE_2D, 0, int, w, h, 0, fmt, type, data);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t
+}
+const bindT = (i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t) };
+const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s } return o };
+const P = {}; for (const [k, v, f] of [['sky', 'quad', 'sky'], ['land', 'land', 'landF'], ['sea', 'sea', 'seaF'], ['box', 'box', 'boxF'], ['wear', 'wear', 'wearF'], ['post', 'quad', 'post'], ['spr', 'spr', 'sprF'], ['glow', 'spr', 'glowF']]) P[k] = prog(SH[v], SH[f]);
+const vao = (P, list, idx) => {
+  const v = gl.createVertexArray(); gl.bindVertexArray(v);
+  for (const [n, b, s, st, of, dv] of list) { const l = P.a(n); if (l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, st, of); if (dv) gl.vertexAttribDivisor(l, dv) }
+  if (idx) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bindVertexArray(null); return v
+};
+const qb = buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+
+// 人・ちょうちん・家の絵（版木の形：輪郭は墨の線、面は平らな色）
+const INK = '#1b2430';
+function figure(g, x, y, S, type, pose, late) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineCap = g.lineJoin = 'round';
+  const coat = late ? '#d8452f' : '#fbf3df', sh = late ? '#a82f22' : '#dccfae', leg = late ? '#4b2630' : '#33425c';
+  const sw = pose < 4 ? Math.sin(pose / 4 * 6.283) * (type == 0 ? 25 : type == 2 ? 11 : 17) : 0, sit = pose == 5, lean = pose >= 4 ? (type == 2 ? .12 : 0) : type == 0 ? .20 : type == 2 ? .19 : .05, hy = sit ? 100 : 76;
+  const limb = (x1, y1, x2, y2, w, c) => { g.strokeStyle = INK; g.lineWidth = w + 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke() };
+  if (sit) { limb(60, 106, 88, 102, 11, leg); limb(88, 102, 90, 120, 10, leg) } else { limb(61, hy, 61 - sw, 120, 10, leg); limb(67, hy, 67 + sw, 120, 10, leg) }
+  g.translate(64, hy); g.rotate(lean); g.translate(-64, -hy); g.translate(0, sit ? 22 : 0);
+  if (type == 0) { g.fillStyle = INK; g.beginPath(); g.roundRect(35, 39, 20, 32, 8); g.fill(); g.fillStyle = late ? '#7a2a2a' : '#3f7f86'; g.beginPath(); g.roundRect(37.5, 41.5, 15, 27, 6); g.fill() }
+  const body = () => { g.beginPath(); g.moveTo(52, 38); g.quadraticCurveTo(64, 32, 77, 38); g.quadraticCurveTo(86, 60, type == 1 ? 88 : 84, sit ? 84 : 88); g.quadraticCurveTo(64, 94, type == 1 ? 42 : 46, sit ? 84 : 88); g.quadraticCurveTo(45, 58, 52, 38); g.closePath() };
+  body(); g.fillStyle = coat; g.fill(); g.save(); body(); g.clip(); g.fillStyle = sh; g.beginPath(); g.moveTo(44, 30); g.quadraticCurveTo(62, 60, 55, 96); g.lineTo(30, 96); g.lineTo(30, 30); g.fill(); g.restore(); body(); g.strokeStyle = INK; g.lineWidth = 3.4; g.stroke();
+  if (type == 2) { limb(76, 50, 92, 66, 8, coat); g.strokeStyle = INK; g.lineWidth = 4.5; g.beginPath(); g.moveTo(93, 62); g.lineTo(98, sit ? 100 : 124); g.stroke() }
+  else if (type == 0) limb(70, 48, 86 - sw * .2, 62 - sw * .15, 8, coat);
+  else { limb(68, 48, 70 - sw * .5, 72, 8.5, coat); g.fillStyle = INK; g.beginPath(); g.roundRect(62 - sw * .5, 74, 20, 17, 3); g.fill(); g.fillStyle = late ? '#e9b37a' : '#c98b4b'; g.beginPath(); g.roundRect(64.5 - sw * .5, 76.5, 15, 12, 2); g.fill() }
+  const hx = type == 2 ? 72 : 66, hd = type == 2 ? 22 : 18; g.fillStyle = '#f3cfa6'; g.strokeStyle = INK; g.lineWidth = 3.2; g.beginPath(); g.arc(hx, hd, 13, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = type == 2 ? '#d9d9d2' : INK; g.beginPath(); g.arc(hx, hd, 13.4, Math.PI * .82, Math.PI * 1.93); g.quadraticCurveTo(hx + 2, hd - 3, hx - 5, hd + 2); g.quadraticCurveTo(hx - 9, hd + 9, hx - 11, hd + 8); g.fill(); if (type == 2) { g.lineWidth = 2.4; g.stroke() }
+  g.restore()
+}
+function mini(g, x, y, S, type, pose, late) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineCap = g.lineJoin = 'round';
+  const line = late ? '#5c1714' : '#27384a', coat = late ? '#ee5a3c' : '#fffaec', sh = late ? '#c53c28' : '#dfd3b4', leg = late ? '#5c1714' : '#3a4f6b';
+  const sw = pose < 4 ? Math.sin(pose / 4 * 6.283) * (type == 0 ? 24 : type == 2 ? 9 : 16) : 0, sit = pose == 5, hy = sit ? 108 : 88, lean = pose >= 4 ? (type == 2 ? .10 : 0) : type == 0 ? .22 : type == 2 ? .20 : .04;
+  g.strokeStyle = leg; g.lineWidth = 13; g.beginPath(); if (sit) { g.moveTo(60, 112); g.lineTo(92, 116) } else { g.moveTo(57, hy); g.lineTo(57 - sw, 119); g.moveTo(71, hy); g.lineTo(71 + sw, 119) } g.stroke();
+  g.translate(64, hy); g.rotate(lean); g.translate(-64, -hy + (sit ? 20 : 0));
+  if (type == 0) { g.fillStyle = late ? '#8a2a22' : '#3f8d93'; g.strokeStyle = line; g.lineWidth = 4; g.beginPath(); g.roundRect(28, 50, 24, 34, 9); g.fill(); g.stroke() }
+  const b = () => { g.beginPath(); g.moveTo(50, 46); g.quadraticCurveTo(64, 40, 78, 46); g.quadraticCurveTo(92, 70, 92, 92); g.quadraticCurveTo(64, 102, 36, 92); g.quadraticCurveTo(38, 68, 50, 46); g.closePath() };
+  b(); g.fillStyle = coat; g.fill(); g.save(); b(); g.clip(); g.fillStyle = sh; g.fillRect(30, 30, 20, 80); g.restore(); b(); g.strokeStyle = line; g.lineWidth = 4.5; g.stroke();
+  if (type == 2) { g.lineWidth = 6; g.beginPath(); g.moveTo(88, 66); g.lineTo(104, 70); g.lineTo(106, sit ? 100 : 124); g.stroke() }
+  const hx = type == 2 ? 74 : 66; g.fillStyle = '#f6d3ab'; g.lineWidth = 4.5; g.beginPath(); g.arc(hx, 25, 19, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = type == 2 ? '#ece9df' : line; g.beginPath(); g.arc(hx, 25, 19.5, Math.PI * .84, Math.PI * 1.92); g.quadraticCurveTo(hx, 20, hx - 8, 30); g.quadraticCurveTo(hx - 12, 38, hx - 16, 35); g.fill(); if (type == 2) { g.lineWidth = 3.5; g.stroke() }
+  g.restore()
+}
+function lantern(g, x, y, S, c1, c2) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.fillStyle = INK; g.beginPath(); g.roundRect(42, 14, 44, 10, 4); g.roundRect(44, 104, 40, 9, 4); g.fill();
+  const q = g.createLinearGradient(0, 22, 0, 106); q.addColorStop(0, c2); q.addColorStop(.55, c1); q.addColorStop(1, '#fff3cf'); g.fillStyle = q; g.beginPath(); g.moveTo(40, 24); g.quadraticCurveTo(22, 64, 42, 105); g.lineTo(86, 105); g.quadraticCurveTo(106, 64, 88, 24); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(90,40,20,.45)'; g.lineWidth = 2.5; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(34, 24 + i * 16); g.quadraticCurveTo(64, 30 + i * 16, 94, 24 + i * 16); g.stroke() } g.restore()
+}
+// わが家：行き先。戸があいて、中の灯りがもれている。戸口で猫が待つ
+function home(g, x, y, S) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = INK; const f = (c, h) => { g.fillStyle = c; g.beginPath(); h(); g.closePath(); g.fill(); g.stroke() };
+  g.save(); g.strokeStyle = '#fbf3df'; g.lineWidth = 6; g.beginPath(); g.moveTo(93, 26); g.bezierCurveTo(84, 20, 102, 14, 92, 4); g.stroke(); g.restore(); f('#7d5140', () => g.rect(87, 28, 12, 22));
+  f('#f3e3bf', () => g.rect(24, 58, 80, 62)); g.fillStyle = '#b98a55'; g.fillRect(26, 108, 76, 10); f('#b5452f', () => { g.moveTo(8, 64); g.quadraticCurveTo(26, 56, 38, 26); g.lineTo(90, 26); g.quadraticCurveTo(102, 56, 120, 64) }); g.lineWidth = 2.6; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(38 + i * 8.7, 28); g.lineTo(14 + i * 16.7, 62); g.stroke() }
+  g.lineWidth = 4; f('#ffd873', () => g.rect(32, 74, 25, 22)); g.lineWidth = 3; g.beginPath(); g.moveTo(44.5, 74); g.lineTo(44.5, 96); g.moveTo(32, 85); g.lineTo(57, 85); g.stroke(); g.lineWidth = 4; f('#ffe79a', () => g.rect(68, 74, 27, 46));
+  g.fillStyle = INK; g.beginPath(); g.ellipse(81, 111, 8, 10, 0, 0, 7); g.arc(81, 97, 6.5, 0, 7); g.fill(); g.beginPath(); g.moveTo(75, 95); g.lineTo(75, 86); g.lineTo(80, 91); g.lineTo(82, 91); g.lineTo(87, 86); g.lineTo(87, 95); g.fill(); g.restore()
+}
+// たたまれたちょうちん：取り残された人の灯り。色だけでなく形でも分かるようにする
+function folded(g, x, y, S) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.fillStyle = INK; g.beginPath(); g.roundRect(34, 58, 60, 9, 4); g.roundRect(36, 101, 56, 9, 4); g.fill();
+  for (let i = 0; i < 4; i++) { const t = 67 + i * 8.6, w = i == 1 || i == 2 ? 39 : 35; g.fillStyle = i & 1 ? '#c9342a' : '#ee5238'; g.beginPath(); g.ellipse(64, t + 4.3, w, 5.6, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(70,20,14,.6)'; g.lineWidth = 2; g.stroke() }
+  g.strokeStyle = '#f2b7a0'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(64, 54); g.quadraticCurveTo(50, 42, 64, 32); g.quadraticCurveTo(76, 22, 64, 12); g.stroke(); g.restore()
+}
+// わらじ：出発した所のしるし
+function waraji(g, x, y, S) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineJoin = g.lineCap = 'round';
+  for (const [cx, cy, r] of [[43, 74, -.20], [85, 66, .16]]) {
+    g.save(); g.translate(cx, cy); g.rotate(r); const sole = () => { g.beginPath(); g.moveTo(0, -46); g.bezierCurveTo(24, -46, 21, -10, 17, 6); g.bezierCurveTo(15, 22, 19, 46, 0, 46); g.bezierCurveTo(-19, 46, -15, 22, -17, 6); g.bezierCurveTo(-21, -10, -24, -46, 0, -46); g.closePath() };
+    sole(); g.fillStyle = '#e9c880'; g.fill(); g.save(); sole(); g.clip(); g.strokeStyle = '#b98a43'; g.lineWidth = 2.6; for (let i = -5; i < 6; i++) { g.beginPath(); g.moveTo(-26, i * 9 - 4); g.quadraticCurveTo(0, i * 9 + 5, 26, i * 9 - 4); g.stroke() } g.restore(); sole(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
+    g.strokeStyle = '#c23a2c'; g.lineWidth = 6; g.beginPath(); g.moveTo(-16, 6); g.quadraticCurveTo(-9, -16, 0, -28); g.quadraticCurveTo(9, -16, 16, 6); g.stroke(); g.restore()
+  } g.restore()
+}
+// 手：ここにさわれる、のしるし。指先は (50,14)
+function hand(g, x, y, S) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineJoin = g.lineCap = 'round'; g.beginPath(); g.moveTo(41, 22); g.quadraticCurveTo(41, 12, 50, 12); g.quadraticCurveTo(59, 12, 59, 22); g.lineTo(60, 52); g.quadraticCurveTo(70, 46, 75, 55); g.quadraticCurveTo(85, 50, 89, 60); g.quadraticCurveTo(99, 57, 101, 68); g.quadraticCurveTo(104, 92, 92, 108); g.lineTo(92, 120); g.lineTo(52, 120); g.lineTo(51, 110); g.quadraticCurveTo(36, 98, 25, 78); g.quadraticCurveTo(21, 68, 30, 66); g.quadraticCurveTo(36, 66, 42, 76); g.closePath();
+  g.fillStyle = '#fbe3c4'; g.fill(); g.strokeStyle = INK; g.lineWidth = 4.5; g.stroke(); g.lineWidth = 3; for (const [a, b] of [[60, 54], [75, 57], [89, 62]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(a + 1, b + 17); g.stroke() }
+  g.fillStyle = '#3f6f8a'; g.beginPath(); g.roundRect(46, 110, 52, 16, 4); g.fill(); g.lineWidth = 4; g.stroke(); g.restore()
+}
+// 停留所の柱：丸い板・時刻の板・石の台
+function pole(g, x, y, S) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 4; const f = (c, h) => { g.fillStyle = c; g.beginPath(); h(); g.closePath(); g.fill(); g.stroke() };
+  f('#8d918a', () => { g.moveTo(42, 126); g.lineTo(86, 126); g.lineTo(80, 113); g.lineTo(48, 113) }); f('#e9e2cd', () => g.rect(60, 40, 8, 74)); f('#fbf3df', () => g.rect(44, 60, 40, 34)); g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(51, 69 + i * 8); g.lineTo(77, 69 + i * 8); g.stroke() }
+  g.lineWidth = 4; f('#e8b04a', () => g.arc(64, 31, 28, 0, 7)); g.fillStyle = INK; g.beginPath(); g.roundRect(46, 18, 36, 23, 5); g.fill(); g.beginPath(); g.arc(54, 43, 5, 0, 7); g.arc(74, 43, 5, 0, 7); g.fill(); g.fillStyle = '#fbf3df'; g.fillRect(50, 22, 12, 9); g.fillRect(66, 22, 12, 9); g.restore()
+}
+// ふきだし（雲のかたち）と、行ってしまうバス・電車
+function cloud(g, x, y, S) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineJoin = 'round'; const b = () => { g.beginPath(); g.moveTo(22, 88); g.bezierCurveTo(2, 84, 2, 56, 20, 52); g.bezierCurveTo(14, 26, 44, 14, 58, 26); g.bezierCurveTo(74, 8, 108, 16, 108, 42); g.bezierCurveTo(128, 50, 126, 82, 106, 88); g.lineTo(74, 89); g.lineTo(60, 112); g.lineTo(56, 89); g.closePath() };
+  b(); g.fillStyle = '#fbf3df'; g.fill(); g.strokeStyle = INK; g.lineWidth = 4.5; g.stroke(); g.restore()
+}
+function leaving(g, x, y, S, tram) {
+  g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = tram ? '#2f8a76' : '#d23a2c'; g.beginPath(); g.roundRect(36, 40, 86, 46, tram ? 6 : 11); g.fill(); g.stroke(); g.fillStyle = '#fff0c4'; g.lineWidth = 4; for (let i = 0; i < 4; i++) { g.beginPath(); g.rect(43 + i * 19, 48, 14, 17); g.fill(); g.stroke() }
+  if (tram) { g.lineWidth = 5; g.beginPath(); g.moveTo(79, 40); g.lineTo(68, 24); g.lineTo(90, 24); g.stroke() } g.fillStyle = INK; for (const q of [56, 102]) { g.beginPath(); g.arc(q, 88, 9, 0, 7); g.fill() } g.strokeStyle = '#7f8a8c'; g.lineWidth = 6; for (const [a, b, c] of [[24, 48, 18], [26, 64, 24], [24, 80, 14]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(a - c, b); g.stroke() } g.restore()
+}
+// 時計の文字盤と針
+function dial(g, x, y, S) { g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.fillStyle = '#fbf3df'; g.strokeStyle = INK; g.lineWidth = 9; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.fill(); g.stroke(); g.lineWidth = 6; for (let i = 0; i < 12; i++) { const a = i * .5236, r = i % 3 ? 42 : 36; g.beginPath(); g.moveTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); g.lineTo(64 + Math.cos(a) * 45, 64 + Math.sin(a) * 45); g.stroke() } g.restore() }
+function needle(g, x, y, S) { g.save(); g.translate(x, y); g.scale(S / 128, S / 128); g.strokeStyle = '#c8372b'; g.lineCap = 'round'; g.lineWidth = 10; g.beginPath(); g.moveTo(64, 72); g.lineTo(64, 26); g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(64, 64, 8, 0, 7); g.fill(); g.restore() }
+// 絵を1枚の大きな版にまとめる：列0〜5＝歩く4コマ・立つ・すわる、行＝人×（ふつう・遅れ）
+const AC = 8, AR = 12; // 行6〜11は、小さく見せるときの人
+function atlas() {
+  const c = document.createElement('canvas'); c.width = AC * 128; c.height = AR * 128; const g = c.getContext('2d');
+  for (let k = 0; k < 3; k++) for (let L = 0; L < 2; L++) for (let q = 0; q < 6; q++) { figure(g, q * 128, (k * 2 + L) * 128, 128, k, q, L); mini(g, q * 128, (6 + k * 2 + L) * 128, 128, k, q, L) }
+  lantern(g, 6 * 128, 0, 128, '#ffc95e', '#f3953c'); folded(g, 7 * 128, 0, 128); home(g, 6 * 128, 128, 128); waraji(g, 6 * 128, 256, 128); hand(g, 7 * 128, 256, 128); pole(g, 6 * 128, 384, 128); cloud(g, 7 * 128, 384, 128); leaving(g, 6 * 128, 512, 128, false); leaving(g, 7 * 128, 512, 128, true); dial(g, 6 * 128, 640, 128); needle(g, 7 * 128, 640, 128); g.fillStyle = '#fff'; g.beginPath(); g.arc(7 * 128 + 64, 128 + 64, 50, 0, 7); g.fill();
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); const t = tex(0, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); return t
+}
+
+// 計算の結果（Core.crowd）を、絵で使う形にする：乗り物の場所、人の場所、踏みあとの粒。ここから先の長さは km
+let N, holds = null; const clocks = new Map, reps = new Map, shapes = new Map;
+// 同じ便でも、日によって遅れがちがう。絵には、まん中くらいの遅れの日を使う
+function repDay(i) {
+  let d = reps.get(i); if (d != null) return d; const L = []; for (let q = 0; q < N.days; q++) { const l = Core.late(N, i, q); L.push([l.reduce((a, b) => a + b, 0), q]) }
+  L.sort((a, b) => a[0] - b[0]); d = L[L.length >> 1][1]; reps.set(i, d); return d
+}
+const clockOf = i => clocks.get(i) || clocks.set(i, Core.times(N, i, repDay(i), holds)).get(i);
+function setHolds(h) { for (const q of [...(holds || []), ...(h || [])]) clocks.delete(q.trip); holds = h }
+const line = a => { const p = [], d = [0]; for (let i = 0; i < a.length; i += 2) p.push([a[i] / 1000, a[i + 1] / 1000]); for (let i = 1; i < p.length; i++) d.push(d[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, d } };
+const shapeOf = s => shapes.get(s) || shapes.set(s, line(N.net.shapes[s])).get(s);
+function along({ p, d }, q) { // 線の上の、はじめから q km の所 → [x, y, 向き]
+  let a = 0, b = d.length - 1; if (b < 1) return [p[0][0], p[0][1], 0]; q = cl(q, 0, d[b] - 1e-6); while (b - a > 1) { const m = a + b >> 1; d[m] <= q ? a = m : b = m }
+  const u = (q - d[a]) / (d[b] - d[a] || 1), dx = p[b][0] - p[a][0], dy = p[b][1] - p[a][1]; return [p[a][0] + dx * u, p[a][1] + dy * u, Math.atan2(dy, dx)]
+}
+// 時刻 t に、便 i が形の上のどこにいるか（km）。走っていなければ null
+function rideAt(i, t) {
+  const { arr, dep } = clockOf(i), D = N.pats[N.trips[i].pat].d, n = arr.length; if (t < dep[0] || t > arr[n - 1]) return null; let a = 0, b = n - 1;
+  while (b - a > 1) { const m = a + b >> 1; arr[m] <= t ? a = m : b = m } if (t >= arr[b]) return D[b] / 1000; return (t <= dep[a] ? D[a] : D[a] + (D[b] - D[a]) * (t - dep[a]) / Math.max(1, arr[b] - dep[a])) / 1000
+}
+const vehAt = (i, t) => { const q = rideAt(i, t); return q == null ? null : along(shapeOf(N.pats[N.trips[i].pat].s), q) };
+const stopAt = s => [N.S[s * 2] / 1000, N.S[s * 2 + 1] / 1000];
+
+function story(r) {
+  const walks = r.paths.map(line), far = Math.hypot(r.o[0] - r.d[0], r.o[1] - r.d[1]) / 1000; seed = 31;
+  const people = r.people.map((p, i) => ({ i, id: i, seg: p.seg, end: p.end ?? Infinity, red: p.red, plan: p.plan, a: rnd() * 6.283, r: Math.sqrt(rnd()), ph: rnd() * 4 }));
+  return { r, kind: r.kind, t0: r.t0, me: r.o.map(v => v / 1000), go: r.d.map(v => v / 1000), far, walks, people, show: people.slice(0, 100) /* 4人おきに選ぶと、記録の日が4や8のとき、決まった日の人だけになる */, worst: Core.worst(r) }
+}
+// 人の場所。v があれば、その便に乗っている
+function at(s, p, t) {
+  const g = p.seg; if (t >= p.end) return null; if (t < g[0][1]) return { x: s.me[0], y: s.me[1], wait: 1, key: -1 };
+  for (let i = g.length - 1; i >= 0; i--) {
+    const q = g[i]; if (q[0] == 2 || t < q[1]) continue; if (q[0] == 3) return { v: q[3] };
+    if (q[0] == 1) { const [x, y] = q[3] < 0 ? s.me : stopAt(q[3]); return { x, y, wait: 1, key: q[3] } }
+    const w = s.walks[q[3]], u = cl((t - q[1]) / Math.max(1, q[2] - q[1])), v = along(w, u * w.d[w.d.length - 1]); return { x: v[0], y: v[1], wait: 0, dir: v[2] }
+  } return null
+}
+
+// ---- 踏みあとの粒：[時刻, x, y, 半径（負なら赤）, 濃さ]。時刻の順に並べておくと、太陽を戻したときもすぐ描き直せる
+function dots(s) {
+  const A = [], on = new Map, k = cl(s.far / 9, .5, 1.1); seed = 77;
+  for (const p of s.people) for (const g of p.seg) {
+    if (g[0] == 0) { const w = s.walks[g[3]], L = w.d[w.d.length - 1], n = Math.max(1, L / .016 | 0), o = (p.r - .5) * .03 * k; for (let i = 0; i <= n; i++) { const u = i / n, v = along(w, u * L); A.push([mix(g[1], g[2], u), v[0] - Math.sin(v[2]) * o, v[1] + Math.cos(v[2]) * o, .026 * k, .034]) } }
+    else if (g[0] == 3) { if (!on.has(g[3])) on.set(g[3], []); on.get(g[3]).push(g[4], g[5]) }
+    else if (g[0] == 1 && p.red != null && g[1] >= p.red && g[3] >= 0 && Math.min(g[2], s.t0 + 18e3) - g[1] > 600) { const [x, y] = stopAt(g[3]), e = Math.min(g[2], g[1] + 3600); for (let i = 0; i < 3; i++) { const r = Math.sqrt(rnd()) * .22 * k, a = rnd() * 6.28; A.push([mix(g[1], e, rnd()), x + Math.cos(a) * r, y + Math.sin(a) * r, -.075 * k, .010 * Math.min(4, (e - g[1]) / 600)]) } }
+  }
+  for (const [i, e] of on) {
+    const pat = N.pats[N.trips[i].pat], D = pat.d, sh = shapeOf(pat.s), { arr, dep } = clockOf(i), cnt = new Int32Array(D.length); for (let q = 0; q < e.length; q += 2) for (let z = e[q]; z < e[q + 1]; z++) cnt[z]++;
+    for (let z = 0; z < D.length - 1; z++) { const n = cnt[z]; if (!n) continue; const a = D[z] / 1000, L = D[z + 1] / 1000 - a, m = Math.max(1, Math.ceil(L / .022)), w = (.014 + .088 * Math.sqrt(n / 400)) * k, c = 1 + Math.ceil(Math.sqrt(n) * .16); for (let q = 0; q < m; q++) { const u = q / m, v = along(sh, a + L * u), t = mix(dep[z], arr[z + 1], u); for (let h = 0; h < c; h++) { const f = rnd() * 6.28, r = w * Math.sqrt(rnd()); A.push([t, v[0] + Math.cos(f) * r, v[1] + Math.sin(f) * r, (.022 + .022 * Math.sqrt(n / 400)) * k, cl(n / 90, .09, .5)]) } } }
+  }
+  return A.sort((a, b) => a[0] - b[0])
+}
+const WS = small ? 1280 : 2048;
+let wt, wf, wid = 0, wk = -1, wn = 0;
+function wearOf(s) {
+  if (s.wear) return s.wear; const A = dots(s); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const f = new Float32Array(A.length * 4);
+  A.forEach((q, i) => { f.set(q.slice(1), i * 4); if (q[1] < x0) x0 = q[1]; if (q[1] > x1) x1 = q[1]; if (q[2] < y0) y0 = q[2]; if (q[2] > y1) y1 = q[2] });
+  if (!A.length) x0 = y0 = -1, x1 = y1 = 1; const L = Math.max(x1 - x0, y1 - y0) / 2 + .4, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, b = buf(f);
+  return s.wear = { id: ++wid, b, we: [cx - L, cy - L, cx + L, cy + L], A, t: Float64Array.from(A, q => q[0]), vao: vao(P.wear, [['a', b, 4, 16, 0]]) }
+}
+function dropWear(s) { if (s && s.wear) { gl.deleteBuffer(s.wear.b); gl.deleteVertexArray(s.wear.vao); s.wear = null } }
+function drawWear(s, t) {
+  const w = wearOf(s); let a = 0, b = w.t.length; while (a < b) { const m = a + b >> 1; w.t[m] <= t ? a = m + 1 : b = m }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, wf); gl.viewport(0, 0, WS, WS);
+  if (wk != w.id || a < wn) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); wn = 0; wk = w.id }
+  if (a > wn) { gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); use(P.wear); U({ uWE: w.we, uS: WS / (w.we[2] - w.we[0]) }); gl.bindVertexArray(w.vao); gl.drawArrays(gl.POINTS, wn, a - wn); wn = a; gl.disable(gl.BLEND) }
+  return w.we
+}
+
+// 動かないもの：標高、海岸線、ふだんの路線、家
+const E = [-15, -12.6, 32, 18.4], GW = 1024, GH = 672, EX = 1.9, hgt = new Float32Array(GW * GH), ok = new Uint8Array(GW * GH);
+const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+const hAt = (x, y) => { const u = cl((x - E[0]) / (E[2] - E[0]) * GW - .5, 0, GW - 1.01), v = cl((y - E[1]) / (E[3] - E[1]) * GH - .5, 0, GH - 1.01), a = u | 0, b = v | 0, fx = u - a, fy = v - b, q = b * GW + a; return mix(mix(hgt[q], hgt[q + 1], fx), mix(hgt[q + GW], hgt[q + GW + 1], fx), fy) * EX * .001 };
+let hT, mT, aT, lv, ln, sv, sn, bv, bv2, hb, cb, sprB, sprV, glB, glV, nb = 0, nb2 = 0, HX, HY, HA, hbuf, hbuf2;
+const cube = [], house = [];
+{
+  const q = (a, b, c, d, n) => { for (const p of [a, b, c, a, c, d]) cube.push(...p, ...n) }, x = .5, z = .5;
+  q([-x, 0, z], [x, 0, z], [x, 1, z], [-x, 1, z], [0, 0, 1]); q([x, 0, -z], [-x, 0, -z], [-x, 1, -z], [x, 1, -z], [0, 0, -1]); q([x, 0, z], [x, 0, -z], [x, 1, -z], [x, 1, z], [1, 0, 0]); q([-x, 0, -z], [-x, 0, z], [-x, 1, z], [-x, 1, -z], [-1, 0, 0]); q([-x, 1, z], [x, 1, z], [x, 1, -z], [-x, 1, -z], [0, 1, 0])
+}
+{
+  const x = .5, z = .5, w = .56, r = 1.05, o = .64, q = (p, n) => { for (const v of p) house.push(...v, ...n) }, f = (a, b, c, d, n) => q([a, b, c, a, c, d], n);
+  f([-x, 0, z], [x, 0, z], [x, w, z], [-x, w, z], [0, 0, 1]); f([x, 0, -z], [-x, 0, -z], [-x, w, -z], [x, w, -z], [0, 0, -1]); f([x, 0, z], [x, 0, -z], [x, w, -z], [x, w, z], [1, 0, 0]); f([-x, 0, -z], [-x, 0, z], [-x, w, z], [-x, w, -z], [-1, 0, 0]);
+  q([[x, w, z], [x, w, -z], [x, r, 0]], [1, 0, 0]); q([[-x, w, -z], [-x, w, z], [-x, r, 0]], [-1, 0, 0]); f([-o, w - .06, o], [o, w - .06, o], [o, r, 0], [-o, r, 0], [0, .74, .67]); f([o, w - .06, -o], [-o, w - .06, -o], [-o, r, 0], [o, r, 0], [0, .74, -.67])
+}
+const inst = b => [['i0', b, 4, 48, 0, 1], ['i1', b, 4, 48, 16, 1], ['i2', b, 4, 48, 32, 1]];
+
+// 赤＝陸、緑＝岸からのぼかし、青＝ふだんの路線。高知市まわりは国土数値情報の海岸線、その外は標高のある所
+function landMask(coast) {
+  const MW = small ? 2048 : 4096, MH = Math.round(MW * (E[3] - E[1]) / (E[2] - E[0])), mk = (w = MW, h = MH) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }, mx = x => (x - E[0]) / (E[2] - E[0]) * MW, my = y => (y - E[1]) / (E[3] - E[1]) * MH;
+  const a = mk(), g = a.getContext('2d'), s = mk(GW, GH), sg = s.getContext('2d'), id = sg.createImageData(GW, GH); for (let i = 0; i < GW * GH; i++) { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = 255; id.data[i * 4 + 3] = ok[i] * 255 } sg.putImageData(id, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, MW, MH); g.drawImage(s, 0, 0, MW, MH);
+  const bb = coast.bb.map(v => v / 1000), rx = mx(bb[0]), ry = my(bb[1]), rw = mx(bb[2]) - rx, rh = my(bb[3]) - ry; g.save(); g.beginPath(); g.rect(rx, ry, rw, rh); g.clip(); g.fillStyle = '#000'; g.fillRect(rx, ry, rw, rh); g.fillStyle = '#fff'; g.beginPath();
+  for (const L of coast.land) { for (let i = 0; i < L.length; i += 2) i ? g.lineTo(mx(L[i] / 1000), my(L[i + 1] / 1000)) : g.moveTo(mx(L[0] / 1000), my(L[1] / 1000)); g.closePath() } g.fill(); g.restore();
+  const b = mk(), bg = b.getContext('2d'); bg.filter = `blur(${MW / 4096 * 22}px)`; bg.drawImage(a, 0, 0);
+  const t = mk(), tg = t.getContext('2d'); tg.strokeStyle = '#fff'; tg.lineWidth = MW / 4096 * 3.2; tg.lineJoin = 'round'; N.net.shapes.forEach((_, i) => { tg.beginPath(); shapeOf(i).p.forEach((p, j) => j ? tg.lineTo(mx(p[0]), my(p[1])) : tg.moveTo(mx(p[0]), my(p[1]))); tg.stroke() });
+  const o = mk(), og = o.getContext('2d'); og.globalCompositeOperation = 'lighter'; for (const [c, col] of [[a, '#f00'], [b, '#0f0'], [t, '#00f']]) { const q = mk(), qg = q.getContext('2d'); qg.fillStyle = '#000'; qg.fillRect(0, 0, MW, MH); qg.drawImage(c, 0, 0); qg.globalCompositeOperation = 'multiply'; qg.fillStyle = col; qg.fillRect(0, 0, MW, MH); og.drawImage(q, 0, 0) }
+  const m = tex(0, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); return m
+}
+
+// 家は、踏みあとから120m以内と、その手前（カメラの側）には置かない。行き先が変わるたびに置き直す
+const CX = -3, CY = -9.4, CS = .06, CW = 320, CH = 300, grid = (x, y) => { const i = (x - CX) / CS | 0, j = (y - CY) / CS | 0; return i < 0 || j < 0 || i >= CW || j >= CH ? -1 : j * CW + i };
+const edge = (x, y) => { const [x0, y0, x1, y1] = Core.BOX, d = Math.min(x - x0 / 1000, x1 / 1000 - x, y1 / 1000 - y) + .35 * Math.sin(x * 2.1 + y * 3.3); return ss(-.1, 2.4, d) }; // データの端で、家がすっぱり切れないようにまばらにする
+function placeHouses(list, az) {
+  const base = new Uint8Array(CW * CH), near = new Uint8Array(CW * CH), front = new Uint8Array(CW * CH); for (const s of list) for (const q of wearOf(s).A) { const i = grid(q[1], q[2]); if (i >= 0) base[i] = 1 }
+  for (const s of list) if (s.worst) { const [x, y] = stopAt(s.worst.stop); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (i * i + j * j < 18) { const c = grid(x + i * CS, y + j * CS); if (c >= 0) base[c] = 1 } } // 取り残された人がすわる所をあける
+  const of = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 6) of.push([i, j, near]); const ca = Math.cos(az), sa = Math.sin(az), seen = new Set; for (let d = -.06; d <= .42; d += .05) for (const w of [-.09, -.03, .03, .09]) { const i = Math.round((-ca * d - sa * w) / CS), j = Math.round((-sa * d + ca * w) / CS), k = i + '_' + j; if (!seen.has(k)) { seen.add(k); of.push([i, j, front]) } }
+  for (let j = 8; j < CH - 8; j++) for (let i = 8; i < CW - 8; i++) if (base[j * CW + i]) for (const [a, b, m] of of) m[(j + b) * CW + i + a] = 1;
+  const A = [], B = [], s1 = new Set, s2 = new Set, roofs = ['#6d8292', '#62778a', '#7a8d98', '#5b7084', '#a2745c', '#748a8c'].map(hex); seed = 5;
+  for (let i = 0; i < HX.length; i += small ? 2 : 1) {
+    const x = HX[i] / 1000, y = HY[i] / 1000, s = .82 + rnd() * .5, c = Math.floor(x / .155) * 1000 + Math.floor(y / .155), g = grid(x, y), t = [rnd(), rnd(), rnd(), rnd()]; if (s1.has(c) || g >= 0 && near[g] || t[3] < .12 + .88 * (1 - edge(x, y))) continue; s1.add(c);
+    const c2 = Math.floor(x / .30) * 1000 + Math.floor(y / .30), far = s2.has(c2) || g >= 0 && front[g]; if (!far) s2.add(c2);
+    (far ? B : A).push(x, hAt(x, y) - .004, -y, HA[i] * Math.PI / 180 + (t[0] < .2 ? 1.57 : 0), .102 * s, .076 * s, .066 * (s + t[1] * .4), t[2] * 50, ...roofs[t[1] * 6 | 0], 1)
+  }
+  for (const [b, v] of [[hbuf, A], [hbuf2, B]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW) } nb = A.length / 12; nb2 = B.length / 12
+}
+async function setupWorld(data) {
+  const o = await inflate(data.dem), n = GW * GH; for (let j = 0; j < GH; j++) { let v = 0; for (let i = 0; i < GW; i++) { const q = j * GW + i; v += (o[q] | o[q + n] << 8) << 16 >> 16; if (v >= 0) { hgt[q] = v / 5; ok[q] = 1 } } }
+  const hs = await inflate(data.houses), H16 = new Int16Array(hs.buffer), c = H16.length / 3; HX = H16.subarray(0, c); HY = H16.subarray(c, 2 * c); HA = H16.subarray(2 * c);
+  gl.getExtension('OES_texture_float_linear'); const hd = new Float32Array(n * 2); for (let i = 0; i < n; i++) { hd[i * 2] = hgt[i]; hd[i * 2 + 1] = ok[i] } hT = tex(GW, GH, gl.RG16F, gl.RG, gl.FLOAT, hd); mT = landMask(data.coast); aT = atlas();
+  wt = tex(WS, WS, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null); wf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, wf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, wt, 0);
+  { const nx = small ? 384 : 820, ny = small ? 256 : 540, v = new Float32Array((nx + 1) * (ny + 1) * 2), ix = new Uint32Array(nx * ny * 6); let q = 0; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { v[q++] = i / nx; v[q++] = j / ny } q = 0; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; ix.set([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1], q); q += 6 } ln = q; gl.bindVertexArray(null); lv = vao(P.land, [['a', buf(v), 2, 0, 0]], buf(ix, gl.ELEMENT_ARRAY_BUFFER)) }
+  { const R = 110, A = 96, v = [], ix = []; for (let j = 0; j <= R; j++) { const r = .05 * (170 / .05) ** (j / R); for (let i = 0; i <= A; i++) v.push(Math.cos(i / A * 6.28319) * r, Math.sin(i / A * 6.28319) * r) } for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; ix.push(a, a + 1, a + A + 1, a + 1, a + A + 2, a + A + 1) } sn = ix.length; gl.bindVertexArray(null); sv = vao(P.sea, [['a', buf(new Float32Array(v)), 2, 0, 0]], buf(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER)) }
+  const D = gl.DYNAMIC_DRAW, A = gl.ARRAY_BUFFER, hm = buf(new Float32Array(house)), cm = buf(new Float32Array(cube)), shape = m => [['a', m, 3, 24, 0], ['n', m, 3, 24, 12]]; hbuf = gl.createBuffer(); hbuf2 = gl.createBuffer(); cb = buf(new Float32Array(300 * 12), A, D); sprB = buf(new Float32Array(1600 * 12), A, D); glB = buf(new Float32Array(1200 * 12), A, D);
+  bv = vao(P.box, [...shape(hm), ...inst(hbuf)]); bv2 = vao(P.box, [...shape(hm), ...inst(hbuf2)]); hb = vao(P.box, [...shape(cm), ...inst(cb)]); sprV = vao(P.spr, [['a', qb, 2, 0, 0], ...inst(sprB)]); glV = vao(P.glow, [['a', qb, 2, 0, 0], ...inst(glB)]); P.q = vao(P.sky, [['a', qb, 2, 0, 0]]); P.pq = vao(P.post, [['a', qb, 2, 0, 0]])
+}
+
+// 色：夕方 → 日の入り → たそがれ → 夜（出発してからの分）
+const KEY = [
+  [0, '#4f8fa8', '#a8cdc2', '#f6e3ae', '#2b6d8c', '#8dbcb9', '#c3c46f', '#7ba25c', '#2f6150', '#f6ecd2', '#fff6df', 0],
+  [30, '#4a7fa0', '#d9c9a0', '#f8c877', '#2f668a', '#c9b98e', '#c7b163', '#8b9550', '#35584c', '#f8e6c2', '#fff3d6', 0],
+  [44, '#3c5f8f', '#e0937a', '#f8ad5a', '#335a86', '#dd9c78', '#b88d58', '#7b6f4a', '#31474a', '#f1cda6', '#ffeccb', .12],
+  [62, '#20366e', '#6a679c', '#e09a83', '#1f3f70', '#867ca2', '#66708a', '#445f6c', '#1b3346', '#a4a4c0', '#f8e3bd', .6],
+  [90, '#0c1a42', '#1f3769', '#4b6b9c', '#0f2a56', '#34548a', '#2c4a66', '#213f55', '#0c2133', '#4e658c', '#f6ddaa', 1],
+  [170, '#081231', '#172b58', '#39578a', '#0b2149', '#2a477b', '#25415c', '#1b374c', '#0a1c2c', '#42587e', '#f6ddaa', 1]
+].map(r => r.map((v, i) => i > 0 && i < 11 ? hex(v) : v));
+function pal(m) {
+  let i = 1; while (i < KEY.length - 1 && m > KEY[i][0]) i++; const a = KEY[i - 1], b = KEY[i], u = ss(a[0], b[0], m), g = j => mix3(a[j], b[j], u);
+  return { cTop: g(1), cMid: g(2), cHor: g(3), cSeaN: g(4), cSeaF: g(5), cField: g(6), cForL: g(7), cForD: g(8), cMist: g(9), cTrail: g(10), uSunC: m < 50 ? mix3(hex('#f0683a'), hex('#dd3d26'), cl(m / 44)) : hex('#f8efcf'), uNight: mix(a[11], b[11], u) }
+}
+
+// ---- カメラ：手前が出発地、奥が行き先。view = {x, y（手前の点）, az（向き）, L（奥までの長さ）, u（0＝近く、1＝町全体）, tilt（1＝近くで空も見える）}
+const C = .0014; let W, H, dpr, ssa, cam, fb, view, tw;
+function frameOf(me, go, u = 1) { const dx = go[0] - me[0], dy = go[1] - me[1], d = Math.hypot(dx, dy) || .01, L = Math.max(3.2, d), k = (L - d) / 2; return { x: me[0] - dx / d * k, y: me[1] - dy / d * k, az: Math.atan2(dy, dx), L, u } }
+// 道ぜんぶが画面に入る向き・広さ・横のずれを選ぶ。空（上）と、左下の人の所はあける
+function fitView(pts, me, go) {
+  const b0 = frameOf(me, go), keep = view, mx = W * .05, tx = W < H ? W * .50 : W * .24; let best = b0, bc = 1e9;
+  for (const k of [1, 1.12, 1.28, 1.5, 1.8]) for (let a = -.6; a <= .61; a += .12) for (let l = -.45; l <= .46; l += .09) {
+    const az = b0.az + a, L = b0.L * k, x = b0.x - Math.sin(b0.az) * l * b0.L, y = b0.y + Math.cos(b0.az) * l * b0.L; view = { x, y, az, L, u: 1 }; camera(); let c = (k - 1) * 1.3 + Math.abs(a) * .5 + Math.abs(l) * .4; const hy = cam.hor * H;
+    for (const p of pts) { const q = pr(p[0], p[1]); if (q[2] < .2) { c += 3; continue } const ox = Math.max(mx - q[0], q[0] - W + mx, 0) / W, oy = Math.max(H * .05 - q[1], q[1] - hy + H * .015, 0) / H, ow = q[0] < tx && q[1] < H * .15 ? .10 : 0; c += (ox * 14 + oy * 14 + ow) * 12 / pts.length * (p[2] || 1); if (c > bc) break }
+    if (c < bc) { bc = c; best = { x, y, az, L, u: 1 } }
+  } view = keep; return best
+}
+function moveCam(to, dur) { if (!view || dur <= 0) { view = { ...to }; tw = null; return } tw = { a: { ...view }, b: to, t: 0, dur } }
+function stepCam(dt) {
+  if (!tw) return; tw.t += dt; const { a, b } = tw, q = cl(tw.t / tw.dur), u = ease(q); let da = (b.az - a.az) % 6.28319; if (da > Math.PI) da -= 6.28319; if (da < -Math.PI) da += 6.28319;
+  view = { x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), az: a.az + da * u, L: a.L * (b.L / a.L) ** u, u: mix(a.u, b.u, q), tilt: mix(a.tilt || 0, b.tilt || 0, u) }; if (q >= 1) tw = null
+}
+function camera() {
+  const { x: mx, y: my, az: dir, L, u, tilt = 0 } = view, asp = W / H, por = asp < .9, fov = (por ? 58 : 42) * Math.PI / 180, tf = Math.tan(fov / 2), pit = (por ? 27 : 19.5) * Math.PI / 180;
+  const a1 = pit + Math.atan((2 * (por ? .70 : .80) - 1) * tf), a2 = pit + Math.atan((2 * (por ? .43 : .475) - 1) * tf), B1 = L * Math.tan(a2) / (Math.tan(a1) - Math.tan(a2)), H1 = B1 * Math.tan(a1);
+  const q = ease(u), az = dir + mix(0, por ? .25 : .10, q), B = mix(1.15, B1, q), h = mix(mix(.62, .38, tilt), H1, q ** 1.15), pi = mix((21 - 10 * tilt) * Math.PI / 180, pit, q), f = [Math.cos(az), -Math.sin(az)];
+  const side = mix(-.12, por ? .5 : .35, q) * Math.min(1, L / 8 + q * 0 + .2), ex = mx - f[0] * B - f[1] * side, ez = -my - f[1] * B + f[0] * side, ey = Math.max(h + hAt(mx, my) * (1 - q), hAt(ex, -ez) + .16);
+  const F = [f[0] * Math.cos(pi), -Math.sin(pi), f[1] * Math.cos(pi)], R = [-f[1], 0, f[0]], Up = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+  const n = .08, fa = 260, V = new Float32Array([R[0], Up[0], -F[0], 0, R[1], Up[1], -F[1], 0, R[2], Up[2], -F[2], 0, -(R[0] * ex + R[1] * ey + R[2] * ez), -(Up[0] * ex + Up[1] * ey + Up[2] * ez), F[0] * ex + F[1] * ey + F[2] * ez, 1]), PM = new Float32Array([1 / (tf * asp), 0, 0, 0, 0, 1 / tf, 0, 0, 0, 0, -(fa + n) / (fa - n), -1, 0, 0, -2 * fa * n / (fa - n), 0]);
+  const cc = mix(.0005, C, q), dip = 2 * Math.sqrt(Math.max(.0001, ey * cc)); cam = { VP: mul(PM, V), e: [ex, ey, ez], F, R, Up, tf, asp, f, foc: H / 2 / tf, hor: .5 + .5 * Math.tan(pi - Math.atan(dip)) / tf, C: cc, q }
+}
+// 町の点 → 画面の点（画素、下から上へ）。最後の値は「1km が何画素か」
+function pr(x, y, up = 0) { const h = hAt(x, y) + .004 + up, z = -y, dx = x - cam.e[0], dz = z - cam.e[2], Y = h - cam.C * (dx * dx + dz * dz), m = cam.VP, w = m[3] * x + m[7] * Y + m[11] * z + m[15]; return [(m[0] * x + m[4] * Y + m[8] * z + m[12]) / w * .5 * W + W / 2, (m[1] * x + m[5] * Y + m[9] * z + m[13]) / w * .5 * H + H / 2, w, cam.foc / w] }
+// 画面の点 → 町の点。視線を少しずつのばして、地面にぶつかる所を探す。空なら null
+function pick(px, py) {
+  const a = (px / W * 2 - 1) * cam.tf * cam.asp, b = (py / H * 2 - 1) * cam.tf, d = [0, 1, 2].map(i => cam.F[i] + cam.R[i] * a + cam.Up[i] * b), over = s => { const x = cam.e[0] + d[0] * s, z = cam.e[2] + d[2] * s, q = (d[0] * s) ** 2 + (d[2] * s) ** 2; return cam.e[1] + d[1] * s - (hAt(x, -z) - cam.C * q) };
+  let s0 = .1, s1 = 0; for (let s = .1; s < 60; s *= 1.05) { if (over(s) < 0) { s1 = s; break } s0 = s } if (!s1) return null; for (let i = 0; i < 14; i++) { const m = (s0 + s1) / 2; over(m) < 0 ? s1 = m : s0 = m } return [cam.e[0] + d[0] * s1, -(cam.e[2] + d[2] * s1)]
+}
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2); W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr); cv.width = W; cv.height = H; ssa = small ? 1 : dpr > 1.4 ? 1 : 1.5; const w = W * ssa | 0, h = H * ssa | 0; if (fb) { gl.deleteFramebuffer(fb.f); gl.deleteTexture(fb.c); gl.deleteTexture(fb.d) }
+  fb = { w, h, c: tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null), d: tex(w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null, gl.NEAREST), f: gl.createFramebuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, fb.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fb.c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, fb.d, 0); lampAt.forEach(m => m.clear())
+}
+
+// ---- 空＝時間。左から右へ太陽が動き、着いた人の灯りが、着いた時刻の所にならぶ
+const G = { kind: 1, T: 0, span: 6000, intro: 0, stories: [null, null, null], done: [0, 0, 0], full: false, mode: 'load', hold: null, me: [0, 0], go: [1, 1], drag: null, hot: null, hint: null, dots: null }, INTRO = 5.2;
+const skyX = t => mix(W * .09, W * .93, Math.min(1.06, t / G.span)), skyY = t => { const m = t / 60, hy = cam.hor * H, top = H - hy; return m < 50 ? hy + top * mix(.60, -.10, ease(cl(m / 50))) : hy + top * mix(-.12, .66, ss(50, 112, m)) };
+function swarm(s, hh, R) { // 灯りを、着いた時刻にできるだけ近い所へ、重ならないように置く
+  const key = [W, H, hh | 0, R, G.span].join(); if (s.sw && s.sw.key == key) return s.sw; const L = s.show.filter(p => p.end < 1e9).sort((a, b) => a.end - b.end); let sp = (W / dpr < 700 ? 20 : 34) * dpr, pos;
+  for (; ; sp *= .93) {
+    pos = new Map; const used = new Set; let lo = 0, hi = 0;
+    for (const p of L) { const x0 = skyX(p.end - s.t0) / sp; let best = null, bc = 1e9; for (let r = -30; r <= 30; r++) { const e = r * r * (R > 1 ? 1 : .5); if (e > bc) continue; const off = r & 1 ? .5 : 0, c0 = Math.round(x0 - off); for (let c = c0 - 18; c <= c0 + 14; c++) { if ((c + off + .8) * sp > W) break; const dx = c + off - x0, q = dx * dx * (R > 1 ? .28 : .42) + e; if (q < bc && !used.has(r * 1000 + c)) { bc = q; best = [r, c, c + off] } } } if (!best) continue; used.add(best[0] * 1000 + best[1]); lo = Math.min(lo, best[0]); hi = Math.max(hi, best[0]); pos.set(p.id, [(best[2] + Math.sin(p.id * 7.3) * .10) * sp, (best[0] * .94 + Math.sin(p.id * 3.1) * .10) * sp]) }
+    if ((hi - lo + 1.2) * .94 * sp <= hh || sp < 4) break
+  } return s.sw = { key, pos, sp }
+}
+const lampAt = [new Map, new Map, new Map]; let clock = 0, lastDt = 0;
+const HEX = { tram: hex('#2f7d6c'), tram0: hex('#7fa69a'), bus: hex('#c8372b'), bus0: hex('#c98f7d') };
+function render() {
+  camera(); const s = G.stories[G.kind], t = G.T, abs = s.t0 + t, m = t / 60, pa = pal(m), night = pa.uNight, intr = G.mode == 'go' && G.intro < INTRO, full = G.full, hold = G.hold, still = G.mode == 'drag' || G.mode == 'wait', atEnd = G.mode == 'end';
+  const sun = [skyX(t) / W, skyY(t) / H, Math.min(W, H) * (m < 50 ? .046 : .036)], uL = night > .5 ? [-.42, .72, .55] : [-.62, .52, .58], WE = drawWear(G.hold && G.hold.base || s, still ? 1e9 : intr ? -1 : abs);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb.f); gl.viewport(0, 0, fb.w, fb.h); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); const cm = { ...pa, uT: clock, uVP: cam.VP, uCam: cam.e, uC: cam.C, uE: E, uL, uEX: EX, uMoon: m >= 50 ? 1 : 0, uSun: sun, uR: [fb.w, fb.h] };
+  use(P.sky); U({ ...cm, uHor: cam.hor - .012, uSun: [sun[0], sun[1], sun[2] * ssa] }); gl.bindVertexArray(P.q); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.enable(gl.DEPTH_TEST); const arr = s.show.filter(p => p.end < 1e9 && (full || abs > p.end + 150)), e0 = arr.filter(p => p.red == null), e1 = arr.filter(p => p.red != null), gx = a => a.length ? a.reduce((q, p) => q + skyX(p.end - s.t0) / W, 0) / a.length : -1;
+  use(P.sea); bindT(1, mT); U({ ...cm, uM: 1, uFw: [cam.f[0], 0, cam.f[1]], uGl: [gx(e0), .022, cl(e0.length / 30) * night, gx(e1)], uLamps: cl(e1.length / 30) * night }); gl.bindVertexArray(sv); gl.drawElements(gl.TRIANGLES, sn, gl.UNSIGNED_INT, 0);
+  use(P.land); bindT(0, hT); bindT(2, wt); U({ ...cm, uH: 0, uM: 1, uW: 2, uWE: WE }); gl.bindVertexArray(lv); gl.drawElements(gl.TRIANGLES, ln, gl.UNSIGNED_INT, 0);
+  use(P.box); const hq = ss(.35, 1, cam.q); U({ ...cm, uBus: 0, uSz: mix(1, 1.6, hq) * cl(view.L / 8, .6, 1) }); gl.bindVertexArray(bv); gl.drawArraysInstanced(gl.TRIANGLES, 0, house.length / 6, nb); if (hq < .98) { U({ uSz: 1 - hq }); gl.bindVertexArray(bv2); gl.drawArraysInstanced(gl.TRIANGLES, 0, house.length / 6, nb2) }
+
+  // 乗り物
+  const GL = [], S = [], bubs = [], on = new Map, B = [], where = []; if (!intr && !still) for (const p of s.people) { if (abs >= p.end) continue; const a = at(s, p, abs); where[p.i] = a; if (a && a.v != null) on.set(a.v, (on.get(a.v) || 0) + 1) }
+  const bus = (i, v, n, hop = 0) => {
+    const q0 = pr(v[0], v[1]); if (q0[2] < .2) return; const u = dpr / q0[3], l = n ? Math.max(.17, (22 + Math.sqrt(n) * 1.5) * u) : Math.max(.075, 8.5 * u), w = l * (n ? .36 : .4), h = l * (n ? .40 : .42), tram = N.trips[i].kind;
+    B.push(v[0], hAt(v[0], v[1]) + hop * l, -v[1], v[2], l, w, h, n ? 1 : .4, ...(tram ? n ? HEX.tram : HEX.tram0 : n ? HEX.bus : HEX.bus0), 1); G.cars.push([i, q0[0], q0[1], n]);
+    if (night > .05) { const q = pr(v[0], v[1], h * .5); GL.push(q[0], q[1], q[3] * l * (n ? 3.4 : 2.6), q[3] * l * (n ? 2.6 : 2.2), 7, 0, .5, 0, 1, .80, .42, (n ? .55 : .30) * night) }
+  };
+  G.cars = []; const beat = Math.max(0, Math.sin(clock * 4.2)) ** 2 * .22;
+  N.trips.forEach((tr, i) => { if (!N.on[i] || tr.dep[0] > abs || tr.arr[tr.arr.length - 1] + 5400 < abs || hold && hold.trip == i) return; const v = vehAt(i, abs); if (v && v[0] > -12 && v[0] < 22 && v[1] > -10 && v[1] < 12) bus(i, v, on.get(i) || 0) });
+  G.hot = null; const hot = hold || (atEnd && s.worst && s.worst.n >= 4 ? s.worst : null);
+  if (hot) { const p = N.pats[N.trips[hot.trip].pat], v = hold && G.mode == 'hold' ? vehAt(hot.trip, abs) : along(shapeOf(p.s), p.d[hot.k] / 1000); if (v) { bus(hot.trip, v, Math.max(8, on.get(hot.trip) || 0), G.mode == 'hold' ? 0 : beat); const q = pr(v[0], v[1], .05); G.hot = [q[0], q[1], hot] } }
+  if (B.length) { gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(B.slice(0, 3600))); use(P.box); U({ ...cm, uBus: 1, uSz: 1 }); gl.bindVertexArray(hb); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, Math.min(300, B.length / 12)) }
+
+  // 版画の仕上げ
+  gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); use(P.post); bindT(0, fb.c); bindT(1, fb.d); U({ ...cm, uS: 0, uD: 1, uR: [W, H], uPx: [1.15 / fb.w, 1.15 / fb.h], uMist: ss(.55, 1, cam.q) * (W < H ? .62 : 1), uHor: cam.hor }); gl.bindVertexArray(P.pq); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  // 出発地のわらじと、人
+  const tone = mix3([1, 1, 1], [.80, .84, 1.02], night * .8), put = (x, y, z, cx, cy, r = 0, al = 1, tn = tone, piv = .02) => S.push(x, y, z, z, cx, cy, piv, r, ...tn, al), mp = pr(...G.me), gp = pr(...G.go), gs = cl(.62 * gp[3], 44 * dpr, 120 * dpr), ms = cl(.34 * mp[3], 38 * dpr, 84 * dpr), fs = f => cl(.30 * f, (W / dpr < 700 ? 17 : 23) * dpr, 40 * dpr), md = G.drag == 'me' ? 1.25 : 1;
+  if (mp[2] > .1) { GL.push(mp[0], mp[1] + ms * .3, ms * 2.2, ms * 1.6, 7, 0, .5, 0, 1, .86, .60, .22 + .2 * night); put(mp[0], mp[1] + (md - 1) * ms * .8, ms * md, 6, 2, 0, G.bad && G.drag == 'me' ? .45 : 1, [1, 1, 1], .3) }
+  const seenPole = []; // 近い停留所は1本にまとめる
+  // 停留所の柱：乗りかえる所に立つ。バスと電車の話だと分かるように
+  for (const k of hold ? [N.pats[N.trips[hold.trip].pat].st[hold.k]] : polesOf(s)) { const q = pr(...stopAt(k)), f = fs(q[3]); if (q[2] < .1 || seenPole.some(v => Math.hypot(v[0] - q[0], v[1] - q[1]) < f * 1.5)) continue; seenPole.push(q); const z = hold ? f * 2.6 : f * 1.75; put(q[0] - (hold ? f * 2.2 : 0), q[1] - (hold ? f * 1.9 : f * .1), z, 6, 3) }
+  const missed = new Map, dream = intr && G.intro < 3.6; // 乗りそこねた人のいる停留所：[x, y, 人数, 電車か]
+  if (intr) {
+    const big = cl(.21 * mp[3], 30 * dpr, 150 * dpr), b = ss(3.9, 5.0, G.intro), n = b <= 0 ? 1 : Math.min(100, Math.ceil(2 ** (b * 6.65))), f = fs(mp[3]), A = [];
+    for (let i = 0; i < n; i++) { const r = i ? Math.sqrt(i) * f * .42 : 0, a = i * 2.39996; A.push([mp[0] + Math.cos(a) * r, mp[1] + Math.sin(a) * r * .46, i ? f : mix(big, f, b)]) } A.sort((a, b) => b[1] - a[1]).forEach(q => put(q[0], q[1], q[2], 4, G.kind * 2 + (q[2] > 46 * dpr ? 0 : 6)));
+    if (dream) { // わが家を思いうかべる → その家が、行き先へ飛んでいく
+      const z0 = cl(big * 1.25, 84 * dpr, 150 * dpr), v = ease(cl((G.intro - 1.5) / 2.0)), al = ss(.15, .6, G.intro), top = mp[1] + big * 1.02; if (G.intro < 1.7) G.dream = [cl(mp[0] + z0 * .12, z0 * .5, W - z0 * .5), top, z0, al * (1 - ss(1.45, 1.7, G.intro)), 0];
+      const p = pr(mix(G.me[0], G.go[0], v), mix(G.me[1], G.go[1], v)), ar = Math.sin(v * 3.1416) * H * .10; G.fly = v > 0 ? [p[0], p[1] + ar + 12 * dpr * (1 - v), mix(z0 * .56, gs, v)] : null
+    } else G.dream = G.fly = null;
+    const u = ease(cl((G.intro - 1.5) / 2.0)); if (u > 0) for (let i = 0; i <= 46 * u; i++) { const q = i / 46, p = pr(mix(G.me[0], G.go[0], q), mix(G.me[1], G.go[1], q)), ar = Math.sin(q * 3.1416) * H * .10, al = cl(1 - (G.intro - 4.2)); if (p[2] > 0) { GL.push(p[0], p[1] + ar + 10 * dpr, 15 * dpr, 15 * dpr, 7, 0, .5, 0, 1, .93, .70, .95 * al); S.push(p[0], p[1] + ar + 7.6 * dpr, 4.8 * dpr, 4.8 * dpr, 7, 1, 0, 0, 1, .97, .86, al) } }
+  } else if (!still) {
+    const A = [], wait = {}, late = hold ? p => chasing(hold, p, abs) : p => p.red != null && abs >= p.red;
+    for (const p of s.show) {
+      const a = where[p.i]; if (!a || a.v != null) continue; const q = pr(a.x, a.y); if (q[2] < .1) continue; const f = fs(q[3]), red = late(p); let x = q[0], y = q[1] - (hold ? f * 2.1 : 0), pose;
+      if (hold && red) { const n = wait.L = (wait.L ?? -1) + 1, r = Math.sqrt(n + .3) * f * .42, an = n * 2.39996; const dx = cl((W - q[0]) / f - 3.2, .4, 4.4); x += f * dx + Math.cos(an) * r; y += f * (.2 - (4.4 - dx) * .62) + Math.sin(an) * r * .46; pose = (clock * 7 + p.ph) % 4 | 0 }
+      else if (a.wait) { const n = wait[a.key] = (wait[a.key] ?? -1) + 1, r = Math.sqrt(n + .3) * f * .42, an = n * 2.39996; x += Math.cos(an) * r; y += Math.sin(an) * r * .46; pose = red && !hold ? 5 : 4; if (red && !hold) { const g = p.seg.find(g => g[0] == 2 && g[1] == p.red), e = missed.get(a.key) || missed.set(a.key, [q[0], q[1], 0, g && N.trips[g[4]].kind]).get(a.key); e[2]++ } } else { x += Math.cos(p.a) * p.r * f * .6; y += Math.sin(p.a) * p.r * f * .3; pose = (clock * (G.kind == 0 ? 11 : G.kind == 1 ? 7.5 : 5) + p.ph) % 4 | 0 }
+      if (hold) { // 間にあった人は、走ってきて、はねて、白い列に入る
+        const to = [(x - q[0]) / f, (y - q[1]) / f], c = hold.pos.get(p.id) || hold.pos.set(p.id, to).get(p.id), k = 1 - Math.exp(-lastDt * 5); if (hold.red.get(p.id) && !red) hold.hop.set(p.id, clock); hold.red.set(p.id, red); c[0] += (to[0] - c[0]) * k; c[1] += (to[1] - c[1]) * k; x = q[0] + c[0] * f; y = q[1] + c[1] * f + Math.sin(cl((clock - (hold.hop.get(p.id) ?? -9)) / .45) * 3.1416) * f * .6
+      } A.push([x, y, f, pose, red])
+    }
+    if (atEnd) for (const [k, n] of leftAt(s)) { // 終わりの絵：取り残された所に、赤い人を残す
+      const q = pr(...stopAt(k)), f = fs(q[3]) * 1.12, c = Math.round(n / 4); if (q[2] < .1) continue; for (let i = 0; i < c; i++) { const r = Math.sqrt(i + .3) * f * .62, a = i * 2.39996; A.push([q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r * .46, f, 5, 1]) } if (c) { GL.push(q[0], q[1] + f * 1.2, f * 6, f * 4.4, 7, 0, .5, 0, 1, .84, .55, .16 + .16 * night); missed.set(k, [q[0], q[1], c, s.worst && s.worst.stop == k ? N.trips[s.worst.trip].kind : 0]) }
+    }
+    A.sort((a, b) => b[1] - a[1]).forEach(q => { put(q[0], q[1], q[2], q[3], 6 + G.kind * 2 + (q[4] ? 1 : 0)); })
+    // ふきだし：乗るはずだったバス・電車が、行ってしまった
+    for (const [k, [x, y, n, tram]] of missed) { if (n < 3) continue; const main = atEnd && s.worst && s.worst.stop == k, z = (main ? 104 : 78) * dpr * (W / dpr < 700 ? .84 : 1), f = fs(90), c = (clock * .42 + k * .37) % 1, by = y + f * (.95 + Math.sqrt(n) * (atEnd ? .30 : .19)) - z * .06, bx = cl(x, z * .5, W - z * .5); bubs.push([bx, by, z, c, tram]); if (main && G.hot && !hold) G.hot = [bx, by + z * .52, G.hot[2]] }
+  }
+  // 待たせた分（1つぶ＝1分）。一番上にかく
+  const onTop = (x, y, z, cx, cy, al = 1, r = 0) => S.push(x, y, z, z, cx, cy, .5, r, 1, 1, 1, al); G.over = []; if (G.dots && cam) { const q = pr(...G.dots.at), n = G.dots.n, r = 13 * dpr; for (let i = 0; i < n; i++) { const x = q[0] + (i % 5 - Math.min(n, 5) / 2 + .5) * r * 1.5, y = q[1] + 84 * dpr + (i / 5 | 0) * r * 1.5; G.over.push([x, y, r]) } }
+  // 行き先の家
+  if (!dream) G.dream = G.fly = null; const gd = G.drag == 'go' ? 1.22 : 1, gb = G.bad && G.drag == 'go' ? .25 : 1; if (gp[2] > .1 && !dream) { GL.push(gp[0], gp[1] + gs * .6, gs * (3.0 + .1 * Math.sin(clock * 2)) * gd, gs * 2.6 * gd, 7, 0, .5, 0, 1, .80, .42, (.5 + .4 * night) * gb); put(gp[0], gp[1] + (gd - 1) * gs * .8, gs * gd, 6, 1, gd > 1 ? Math.sin(clock * 5) * .06 : 0, gb < 1 ? .5 : 1) }
+
+  // 空にのぼる灯り：着いた時刻の所に、群れて浮かぶ。人ごとに1段
+  const hy = Math.min(cam.hor, .70) * H, top = H - hy, rows = [0, 1, 2].filter(k => G.stories[k] && (k == G.kind || G.done[k] && !still)), R = rows.length, hh = top * (R == 1 ? .74 : .86 / R), go1 = 1 - Math.exp(-lastDt * 5);
+  if (cam.q > .02 || full) rows.forEach((k, j) => {
+    const q = G.stories[k], yc = R == 1 ? hy + top * .43 : hy + top * (.10 + (R - 1 - j + .5) * .86 / R), { pos, sp } = swarm(q, hh, R), M = lampAt[k];
+    if (R > 1) { const z = Math.min(hh * .8, 74 * dpr), x = Math.max(z * .46, W * .036); S.push(x, yc - z * .5, z, z, 4, k * 2, .02, 0, 1, 1, 1, 1); GL.push(x, yc, z * 1.7, z * 1.7, 7, 0, .5, 0, 1, .85, .55, .20) }
+    for (const p of q.show) {
+      const o = pos.get(p.id); if (!o) { M.delete(p.id); continue } if (k == G.kind && !full && abs < p.end) { M.delete(p.id); continue } const u = k == G.kind && !full ? ease(cl((abs - p.end) / 620)) : 1, tx = o[0], ty = yc + o[1]; let c = M.get(p.id); if (!c) M.set(p.id, c = [tx, ty]); c[0] += (tx - c[0]) * go1; c[1] += (ty - c[1]) * go1;
+      const x = c[0] + Math.sin(clock * .7 + p.id * 1.7) * sp * .05, y = c[1] - sp * .5 + Math.sin(clock * 1.1 + p.id) * sp * .07, px = mix(gp[0], x, u) + Math.sin(u * 6 + p.id) * 14 * dpr * (1 - u), py = mix(gp[1] + gs * .8, y, u ** .8), z = sp * 1.1, red = p.red != null || hold && k == G.kind && chasing(hold, p, abs);
+      S.push(px, py, z, z, red ? 7 : 6, 0, 0, Math.sin(clock + p.id) * .07, 1, 1, 1, 1); GL.push(px, py + z * .5, z * 2.4, z * 2.4, 7, 0, .5, 0, 1, red ? .36 : .74, red ? .2 : .36, .12 + .20 * night)
+    }
+  });
+  if (G.dream && G.intro < 1.7) { const [x, y, z, al] = G.dream; onTop(x, y + z * .42, z, 7, 3, al); onTop(x, y + z * .48, z * .52, 6, 1, al) } if (G.fly) { const [x, y, z] = G.fly; GL.push(x, y + z * .5, z * 2.6, z * 2.4, 7, 0, .5, 0, 1, .82, .46, .55); onTop(x, y + z * .5, z, 6, 1) }
+  for (const [x, y, z, c, tram] of bubs) { const u = ease(cl(c / .8)), al = c < .72 ? 1 : cl((1 - c) / .2); onTop(x, y + z * .5, z, 7, 3); onTop(x + mix(-.16, .15, u) * z, y + z * .56, z * .56, tram ? 7 : 6, 4, al) }
+  if (G.over.length) { const [x, y, r] = G.over[0], z = r * 3.6, X = x - r * 2.9, Y = y + r * .2; GL.push(X, Y, z * 2, z * 2, 7, 0, .5, 0, 1, .86, .55, .4); onTop(X, Y, z, 6, 5); onTop(X, Y, z, 7, 5, 1, hold && G.mode == 'hold' ? -(hold.h % 1) * 6.283 : 0) }
+  for (const [x, y, r] of G.over) { GL.push(x, y, r * 3, r * 3, 7, 0, .5, 0, 1, .8, .4, .6); S.push(x, y, r * 1.35, r * 1.35, 7, 1, .5, 0, .10, .13, .19, 1); S.push(x, y, r, r, 7, 1, .5, 0, 1, .80, .36, 1) }
+  // 手：ここにさわれる
+  if (G.hint) { const [x, y, drag] = G.hint, c = (clock * .55) % 1, z = 58 * dpr, dx = drag ? Math.sin(c * 6.283) * 34 * dpr : 0, dn = drag ? 0 : Math.max(0, Math.sin(c * 6.283)) * 12 * dpr, al = ss(0, .6, G.idle - 1.2); GL.push(x + dx, y, z * (1 + dn / 12 / dpr), z * (1 + dn / 12 / dpr), 7, 0, .5, 0, 1, .95, .8, .5 * al); S.push(x + dx + z * .11, y - z * .89 - 12 * dpr + dn, z, z, 7, 2, 0, 0, 1, 1, 1, al) }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); const dr = (b, v, A, Pg, mx) => { if (!A.length) return; const n = Math.min(A.length / 12, mx); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(A.slice(0, n * 12))); use(Pg); bindT(0, aT); U({ uR: [W, H], uG: [AC, AR], uA: 0 }); gl.bindVertexArray(v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n) };
+  dr(glB, glV, GL, P.glow, 1200); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); dr(sprB, sprV, S, P.spr, 1600); gl.disable(gl.BLEND); G.at = { me: [mp[0], mp[1] + ms * .25, ms], go: [gp[0], gp[1] + gs * .5, gs] }
+}
+// 待たせている便を、まだ追いかけている人か（もとは乗りそこねた人。停留所に着くまでは赤いまま）
+function chasing(h, p, abs) { const b = h.base.people[p.i]; if (b.red == null || !b.seg.some(g => g[0] == 2 && g[1] == b.red && g[4] == h.trip)) return false; const i = p.seg.findIndex(g => g[0] == 3 && g[3] == h.trip); if (i < 0) return true; const w = p.seg[i - 1]; return abs < (w && w[0] == 1 ? w[1] : p.seg[i][1]) }
+// 乗りかえや乗り始めに使う停留所（16人以上が使う所）
+function polesOf(s) { if (s.poles) return s.poles; const c = new Map; for (const p of s.people) for (const g of p.seg) if (g[0] == 3) { const k = N.pats[N.trips[g[3]].pat].st[g[4]]; c.set(k, (c.get(k) || 0) + 1) } return s.poles = [...c].filter(v => v[1] >= 16).map(v => v[0]) }
+// 停留所ごとの、取り残された人の数（あとで次のバスに乗れた人もふくむ）
+function leftAt(s) { if (s.left) return s.left; const c = new Map; for (const p of s.people) if (p.red != null && p.end < 1e9) { const g = p.seg.find(g => g[0] == 2 && g[1] == p.red); if (g && g[3] >= 0) c.set(g[3], (c.get(g[3]) || 0) + 1) } return s.left = c }
+
+// 操作は4つ：人を押す／家・わらじを動かす／太陽（月）を動かす／赤い人の乗りそこねたバスを押して待たせる
+const FROM = window.FROM, T0 = FROM ? FROM.t0 : 16.3 * 3600, START = FROM || { o: Core.xy(133.5733, 33.4985), d: Core.xy(133.4868, 33.5458) }; // 2Dの地図から開いた時は、そこで見ていた場面。じかに開いた時は、夕方4時18分、桂浜 → 朝倉
+const el = id => document.getElementById(id), who = el('who'), sunEl = el('sun'), goEl = el('go'), meEl = el('me'), busEl = el('bus'), dotEl = el('dots'), names = ['速く歩く人', 'ふつうに歩く人', 'つえの人'];
+let worker, qid = 0, busy = null, got = [0, 0, 0], waitT = 0, used = { bus: 0, go: 0 };
+const bs = names.map((n, k) => { const b = document.createElement('button'); b.setAttribute('aria-label', n + 'で出発する'); const c = document.createElement('canvas'); c.width = c.height = 256; b.append(c); b.onclick = () => choose(k); who.append(b); return b });
+function drawWho() { bs.forEach((b, k) => { const g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 256, 256); const on = k == G.kind && (G.mode == 'play' || G.mode == 'go'); figure(g, 0, 0, 256, k, on ? (clock * (k == 0 ? 9 : k == 1 ? 6 : 4)) % 4 | 0 : k == 0 ? 1 : 4, 0) }) }
+function ui() { bs.forEach((b, k) => b.setAttribute('aria-pressed', k == G.kind)); who.classList.toggle('call', G.mode == 'end' && G.done.includes(0)); document.body.dataset.mode = G.mode; drawWho() }
+
+// ---- 計算をたのむ。順番に1つずつ。動かしているあいだは、一番新しい場所だけを計算する
+const queue = []; function ask(m) { if (FROM) m.jit = 0; if (m.tag == 'all') queue.length = 0; if (m.tag == 'live') for (let i = queue.length - 1; i >= 0; i--) if (queue[i].tag == 'live') queue.splice(i, 1); queue.push(m); next() }
+function next() { if (!busy && queue.length) worker.postMessage(busy = queue.shift()) }
+const askLive = () => ask({ id: ++qid, tag: 'live', live: 1, o: G.me.map(v => v * 1000), d: G.go.map(v => v * 1000), t0: T0, kinds: [G.kind] });
+function askAll() { got = [0, 0, 0]; G.mode = 'wait'; waitT = 0; ask({ id: G.ask = ++qid, tag: 'all', o: G.me.map(v => v * 1000), d: G.go.map(v => v * 1000), t0: T0, kinds: [G.kind, ...[0, 1, 2].filter(k => k != G.kind)] }) }
+function heard({ data: m }) {
+  if (m.ready) { if (FROM) G.kind = FROM.kind; G.me = START.o.map(v => v / 1000); G.go = START.d.map(v => v / 1000); askAll(); return }
+  const fresh = m.tag == 'all' || m.tag == 'rest' ? m.id == qid || m.id == G.ask : true; if (m.kind == busy.kinds[busy.kinds.length - 1]) { busy = null; next() } if (!m.r && m.tag == 'all' && m.id == G.ask && m.kind == G.kind && G.from && G.key) { G[G.key] = G.from; G.key = null; askAll(); return } if (!m.r || !fresh) return; const s = story(m.r);
+  if (m.tag == 'live') { if (G.mode == 'drag') put(m.kind, s) }
+  else if (m.tag == 'all') { put(m.kind, s); got[m.kind] = 1; if (G.mode != 'wait') { spanOf(); if (m.kind != G.kind) homes() } }
+  else if (m.tag == 'hold' && G.hold) G.hold.res[m.id] = s
+  else if (m.tag == 'rest') put(m.kind, s)
+}
+function put(k, s) { const o = G.stories[k]; G.stories[k] = s; if (o && o != s && !(G.hold && G.hold.base == o)) dropWear(o) }
+function spanOf() { let e = 0; for (const s of G.stories) if (s) { const L = s.people.map(p => p.end).filter(v => v < 1e9).sort((a, b) => a - b); if (L.length) e = Math.max(e, L[L.length * .985 | 0] - s.t0) } G.span = cl(e * 1.07 + 240, 50 * 60, 260 * 60) }
+const homes = () => placeHouses(G.stories.filter(Boolean), town().az + .12), run = () => cl(G.span / 390, 12, 30);
+
+// ---- 場面の切りかえ
+const town = (u = 1) => ({ ...(G.fit || frameOf(G.me, G.go)), u });
+function fit() { const P = [[...G.me, 12], [...G.go, 12]]; for (const s of G.stories) if (s) { const A = wearOf(s).A, n = A.length; for (let i = 0; i < 40; i++) { const q = A[n * i / 40 | 0]; if (q) P.push([q[1], q[2]]) } } G.fit = fitView(P, G.me, G.go) }
+function leave(first) { // 出発
+  spanOf(); fit(); homes(); G.full = false; G.hold = null; G.done = [0, 0, 0]; G.mode = 'go'; G.back = G.T; if (first && !calm) { G.intro = 0; moveCam(frameOf(G.me, G.go, 0), 0); later(.5, () => moveCam(town(), 3.6)) } else { G.intro = 3.9; moveCam(town(), view ? 1.3 : 0) } ui()
+}
+function choose(k) { if (!G.stories[k] || G.mode == 'drag' || G.mode == 'wait') return; endHold(); if (G.mode == 'end') G.done[G.kind] = 1; G.kind = k; G.full = false; spanOf(); G.T = 0; G.mode = 'play'; moveCam(town(), .8); ui() }
+function finish() { G.T = G.span; G.mode = 'end'; G.done[G.kind] = 1; G.full = true; G.idle = 0; ui() }
+const timers = []; const later = (s, f) => timers.push([s, f]);
+
+// ---- バスを待たせる：押しているあいだ待つ。1秒で1分、10分まで
+function grab(trip, k, zoom) {
+  if (G.hold || !G.stories[G.kind]) return; const base = G.stories[G.kind], at = clockOf(trip).dep[k] - T0, old = (holds || []).filter(h => !(h.trip == trip && h.k == k)), was = (holds || []).find(h => h.trip == trip && h.k == k), m0 = was ? was.sec / 60 : 0;
+  G.hold = { trip, k, base, at: at - m0 * 60, h: m0, m: Math.min(10, m0 + 1), m0, old, ids: {}, res: {}, from: G.T, t: 0, dur: Math.abs(at - G.T) > 400 ? 1 : .35, down: true, idle: 0, pos: new Map, red: new Map, hop: new Map }; G.mode = 'back'; G.full = true; used.bus = 1;
+  setHolds([...old, { trip, k, sec: G.hold.m * 60 }]); wantHold(G.hold.m); if (zoom) { const [x, y] = stopAt(N.pats[N.trips[trip].pat].st[k]), v = town(); moveCam({ ...v, x, y, L: Math.max(5, v.L), u: .1, tilt: 1 }, 1.1) } ui()
+}
+function wantHold(m) { const h = G.hold, n = h.ids; if (m > 10 || n[m]) return; n[m] = ++qid; ask({ id: n[m], tag: 'hold', o: G.me.map(v => v * 1000), d: G.go.map(v => v * 1000), t0: T0, kinds: [G.kind], holds: [...h.old, { trip: h.trip, k: h.k, sec: m * 60 }] }) }
+function swap(s) { if (G.stories[G.kind] != s) { const o = G.stories[G.kind]; G.stories[G.kind] = s; if (o != G.hold.base) dropWear(o) } }
+function drop() { // 指をはなした
+  const h = G.hold; if (!h) return; h.down = false; if (G.mode == 'back') return; if (G.mode != 'hold') return; const all = [...h.old, { trip: h.trip, k: h.k, sec: h.m * 60 }], [x, y] = stopAt(N.pats[N.trips[h.trip].pat].st[h.k]);
+  setHolds(all); G.dots = { at: [x, y], n: h.m, trip: h.trip, k: h.k }; const have = h.res[h.ids[h.m]]; if (have) swap(have); const rest = [0, 1, 2].filter(k => k != G.kind || !have); ask({ id: G.ask = ++qid, tag: 'rest', o: G.me.map(v => v * 1000), d: G.go.map(v => v * 1000), t0: T0, kinds: rest, holds: all });
+  if (G.stories[G.kind] != h.base) dropWear(h.base); G.hold = null; G.mode = 'play'; moveCam(town(), 1.4); ui()
+}
+function endHold() { const h = G.hold; if (!h) return; setHolds(h.m0 ? [...h.old, { trip: h.trip, k: h.k, sec: h.m0 * 60 }] : h.old.length ? h.old : null); if (G.stories[G.kind] != h.base) { dropWear(G.stories[G.kind]); G.stories[G.kind] = h.base } G.hold = null; G.full = false }
+function forget() { if (holds) setHolds(null); G.dots = null } // 待たせたバスを、もとにもどす
+
+// ---- 1こまごと
+function frame(dt) {
+  clock += dt; lastDt = dt; for (let i = timers.length - 1; i >= 0; i--) if ((timers[i][0] -= dt) <= 0) timers.splice(i, 1)[0][1](); stepCam(dt); const h = G.hold; G.idle = (G.idle || 0) + dt;
+  if (G.mode == 'load') return; if (G.mode == 'wait') { waitT += dt; if (got.every(Boolean) || got[G.kind] && waitT > 1.5) leave(G.first !== false), G.first = false; else if (!G.stories[G.kind] || !view) return }
+  if (G.mode == 'go') { G.intro += dt; G.T = G.back * (1 - ease(cl((G.intro - 3.9) / 1.1))); if (G.intro >= INTRO) { G.T = 0; G.mode = 'play'; ui() } }
+  else if (G.mode == 'play') { G.T = Math.min(G.span, G.T + dt / run() * G.span); if (G.T >= G.span) finish() }
+  else if (G.mode == 'back') { h.t += dt; const u = ease(cl(h.t / h.dur)); G.T = mix(h.from, h.at + h.h * 60, u); if (u >= 1) { G.mode = h.down ? 'hold' : 'aim'; h.idle = 0; ui() } }
+  else if (G.mode == 'aim') { h.idle += dt; if (h.idle > 14) { endHold(); moveCam(town(), 1.4); finish() } }
+  else if (G.mode == 'hold') { h.h = Math.min(h.m, h.h + dt * .7); if (h.h >= h.m - .02 && h.m < 10 && h.res[h.ids[h.m]]) { h.m++; setHolds([...h.old, { trip: h.trip, k: h.k, sec: h.m * 60 }]) } for (let m = h.m; m <= h.m + 2; m++) wantHold(m); const s = h.res[h.ids[h.m]]; if (s) swap(s); G.T = h.at + h.h * 60 - .5; G.dots = { at: stopAt(N.pats[N.trips[h.trip].pat].st[h.k]), n: Math.min(h.m, Math.ceil(h.h)), trip: h.trip, k: h.k } }
+  render(); place()
+}
+// さわる所を、絵の上に合わせる。手の絵も決める
+function place() {
+  G.hint = null; // 手の絵は、次のこまで使う
+  const set = (e, x, y, r, show = 1) => { e.hidden = !show; if (show) e.style.transform = `translate(${x / dpr - r / 2}px,${innerHeight - y / dpr - r / 2}px)`, e.style.width = e.style.height = r + 'px' }, free = ['play', 'end', 'go', 'drag', 'scrub'].includes(G.mode);
+  const sx = skyX(G.T), sy = Math.max(skyY(G.T), cam.hor * H + 10 * dpr); set(sunEl, sx, sy, 68, ['play', 'end', 'scrub'].includes(G.mode)); sunEl.setAttribute('aria-valuenow', Math.round(G.T / 60)); sunEl.setAttribute('aria-valuemax', Math.round(G.span / 60));
+  const a = G.at; set(meEl, a.me[0], a.me[1], Math.max(52, a.me[2] / dpr), free); set(goEl, a.go[0], a.go[1], Math.max(58, a.go[2] / dpr), free); const b = G.hot; set(busEl, b ? b[0] : 0, b ? b[1] : 0, 92, !!b); const d = G.dots && !G.hold; if (d) { const q = pr(...G.dots.at); set(dotEl, q[0], q[1] + 62 * dpr, 48) } else dotEl.hidden = true;
+  if (G.mode == 'aim') { G.idle = 9; G.hint = [b[0], b[1], 0] } else if (G.mode == 'end') { // 順に：乗りそこねた電車 → まだ押していない人（杖の人から） → 家
+    const turn = Math.floor(clock / 5.5) % 2, left = [2, 0, 1].find(k => !G.done[k]); if (b && (!used.bus || turn == 0)) G.hint = [b[0], b[1] - 12 * dpr, 0]; else if (left != null) { const r = bs[left].getBoundingClientRect(); G.hint = [(r.right - r.width * .16) * dpr, (innerHeight - r.top - r.height * .34) * dpr, 0] } else if (!used.go) G.hint = [a.go[0], a.go[1], 1]
+  }
+}
+
+// ---- さわる
+const px = e => [e.clientX * dpr, H - e.clientY * dpr];
+function dragPin(e, key) { // 家・わらじ
+  let off; const E = e == goEl ? 'go' : 'me', to = p => { const q = pick(...p); if (!q) return; const [x0, y0, x1, y1] = Core.BOX; G[key] = [cl(q[0], x0 / 1000, x1 / 1000), cl(q[1], y0 / 1000, y1 / 1000)]; G.bad = !Core.snap(N, G[key].map(v => v * 1000)) };
+  e.onpointerdown = v => { if (['drag', 'wait', 'back', 'hold'].includes(G.mode)) return; e.setPointerCapture(v.pointerId); endHold(); forget(); const p = px(v), c = pr(...G[key]); off = [p[0] - c[0], p[1] - c[1]]; G.from = [...G[key]]; G.drag = E; G.bad = false; G.mode = 'drag'; G.full = true; G.last = [...G[key]]; used[key] = 1; ui() };
+  e.onpointermove = v => { if (G.drag != E) return; const p = px(v); to([p[0] - off[0], p[1] - off[1]]); if (!G.bad && Math.hypot(G[key][0] - G.last[0], G[key][1] - G.last[1]) > .06) { G.last = [...G[key]]; askLive() } };
+  e.onpointerup = e.onpointercancel = () => { if (G.drag != E) return; G.drag = null; land(key) };
+  e.onkeydown = v => { const d = { ArrowUp: [0, .25], ArrowDown: [0, -.25], ArrowLeft: [-.25, 0], ArrowRight: [.25, 0] }[v.key]; if (!d || ['wait', 'back', 'hold'].includes(G.mode)) return; v.preventDefault(); endHold(); forget(); const f = [Math.cos(view.az), Math.sin(view.az)]; G.from = [...G[key]]; G[key] = [G[key][0] + f[0] * d[1] + f[1] * d[0], G[key][1] + f[1] * d[1] - f[0] * d[0]]; land(key) }
+}
+function land(key) { // 置いた。道が遠すぎれば、もとの所へもどす
+  G.key = key;   const s = Core.snap(N, G[key].map(v => v * 1000)); G.bad = false; if (!s) { G[key] = G.from; askLive(); later(.1, askAll); return } G[key] = [s.x / 1000, s.y / 1000]; askAll(); ui()
+}
+function setupUi() {
+  dragPin(goEl, 'go'); dragPin(meEl, 'me'); let on = false;
+  const seek = x => { G.T = cl((x * dpr - W * .09) / (W * .84)) * G.span; G.mode = 'scrub'; G.full = false; ui() }, free = () => ['play', 'end', 'scrub'].includes(G.mode);
+  sunEl.onpointerdown = e => { if (free()) { on = true; sunEl.setPointerCapture(e.pointerId); seek(e.clientX) } }; sunEl.onpointermove = e => on && seek(e.clientX); sunEl.onpointerup = sunEl.onpointercancel = () => { if (!on) return; on = false; G.T >= G.span ? finish() : G.mode = 'play'; ui() };
+  sunEl.onkeydown = e => { const d = { ArrowRight: 300, ArrowLeft: -300 }[e.key]; if (d && free()) { G.T = cl(G.T + d, 0, G.span); G.T >= G.span ? finish() : G.mode = 'scrub'; ui(); e.preventDefault() } if (e.key == ' ' && free()) { G.mode = G.mode == 'play' ? 'scrub' : 'play'; e.preventDefault() } };
+  const press = e => { if (!G.hot) return; e.preventDefault(); if (G.mode == 'end') grab(G.hot[2].trip, G.hot[2].k, true); else if (G.mode == 'aim') { G.hold.down = true; G.mode = 'hold'; ui() } else if (G.mode == 'back') G.hold.down = true };
+  busEl.onpointerdown = e => { busEl.setPointerCapture(e.pointerId); press(e) }; busEl.onpointerup = busEl.onpointercancel = busEl.onlostpointercapture = drop; busEl.onkeydown = e => { if ((e.key == ' ' || e.key == 'Enter') && !e.repeat) press(e) }; busEl.onkeyup = e => { if (e.key == ' ' || e.key == 'Enter') drop() };
+  // 走っているバスを、じかに押して待たせる
+  cv.onpointerdown = e => { if (G.mode == 'aim') { endHold(); moveCam(town(), 1.2); finish(); return } if (G.mode != 'play') return; const [x, y] = px(e); let b = null, bd = 44 * dpr; for (const [i, a, c, n] of G.cars) if (n) { const d = Math.hypot(a - x, c - y); if (d < bd) { bd = d; b = i } } if (b == null) return; const c = clockOf(b), k = c.dep.findIndex((v, q) => v >= T0 + G.T && q < c.dep.length - 1); if (k < 0) return; cv.setPointerCapture(e.pointerId); grab(b, k, false) };
+  cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = drop; dotEl.onclick = () => { forget(); askAll() };
+  const info = el('info'); el('i').onclick = () => info.showModal(); info.onclick = e => { if (e.target == info) info.close() }; addEventListener('resize', () => { resize(); if (G.stories[G.kind] && view) { fit(); moveCam(town(), 0) } })
+}
+
+// ---- はじまり
+async function load(name) { const I = window.INLINE && window.INLINE[name]; if (I) { const b = Uint8Array.from(atob(I), c => c.charCodeAt(0)); return /json$/.test(name) ? JSON.parse(new TextDecoder().decode(b)) : b } const r = await fetch('data/' + name); if (!r.ok) throw new Error(name); return /json$/.test(name) ? r.json() : new Uint8Array(await r.arrayBuffer()) }
+(async () => {
+  const [net, roadsZ, delays, dem, houses, coast] = await Promise.all(['net.json', 'roads.bin', 'delays.json', 'dem.bin', 'houses.bin', 'coast.json'].map(load)), roads = await inflate(roadsZ);
+  worker = new Worker(URL.createObjectURL(new Blob([el('core').textContent + el('work').textContent], { type: 'text/javascript' }))); const early = []; worker.onerror = e => { window.err = e.message }; worker.onmessage = e => early.push(e); const date = window.FROM && FROM.date; worker.postMessage({ load: { net, roads, delays, date } }); N = Core.day(Core.load(net, roads, delays, true), date);
+  await setupWorld({ dem, houses, coast }); resize(); setupUi(); worker.onmessage = heard; early.forEach(heard);
+  let l = performance.now(), q = 0; (function loop(n) { const dt = Math.min(.1, (n - l) / 1000); l = n; requestAnimationFrame(loop); if (!window.man) { frame(dt); if ((q += dt) > .12) { q = 0; drawWho() } if (G.mode == 'play') window.ready = 1 } })(l)
+})().catch(e => { window.err = String(e && e.stack || e); console.error(e); document.body.classList.add('fail') });
+</script></body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>踏みあと</title>
+<meta name="description" content="400人の「わたし」が、本物の時刻表と本物の遅れの上を、いっぺんに出発する。太い道は、たよれる道。">
+<style>
+html,body{margin:0;height:100%;background:#0c1a33;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.pin{all:unset;position:fixed;left:0;top:0;border-radius:50%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}.pin:active{cursor:grabbing}.pin[hidden]{display:none}#bus,#dots{cursor:pointer}
+.pin:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#who{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:2px}
+#who button{all:unset;cursor:pointer;width:clamp(62px,7.2vw,96px);aspect-ratio:1;position:relative;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .3s;transform-origin:50% 100%;-webkit-tap-highlight-color:transparent}
+#who button canvas{width:100%;height:100%;display:block}
+#who button[aria-pressed=true]{transform:scale(1.18)}#who button[aria-pressed=false]{opacity:.82}
+@media (hover:hover){#who button:hover{transform:scale(1.1)}#who button[aria-pressed=true]:hover{transform:scale(1.2)}}
+#who button:focus-visible{outline:3px solid #d8452f;outline-offset:-4px;border-radius:14px}
+#who.call button[aria-pressed=false]{animation:hop 1.5s ease-in-out infinite}#who.call button:nth-child(3){animation-delay:.25s!important}
+@keyframes hop{0%,55%,100%{translate:0 0}70%{translate:0 -13px}85%{translate:0 0}92%{translate:0 -4px}}
+body[data-mode=drag] #who,body[data-mode=hold] #who,body[data-mode=aim] #who,body[data-mode=back] #who{opacity:0;pointer-events:none;transition:opacity .3s}
+#i{all:unset;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:34px;height:34px;line-height:34px;text-align:center;background:#b8382b;color:#fbf1dc;font:italic 700 21px/34px "Yu Mincho","Hiragino Mincho ProN",serif;border-radius:5px 7px 4px 8px;cursor:pointer}#i::after{content:"";position:absolute;inset:-7px}#i:focus-visible{outline:3px solid #fff}
+#info{border:0;padding:0;max-width:min(620px,92vw);max-height:88vh;background:#f6ecd2;color:#1b2430;font:15px/1.9 "Yu Mincho","Hiragino Mincho ProN",serif;-webkit-user-select:text;user-select:text}#info::backdrop{background:rgba(8,16,34,.62)}#info div{padding:26px 30px 30px}#info h1{font-size:25px;margin:0 0 4px;letter-spacing:.12em}#info h2{font-size:16px;margin:20px 0 2px;border-bottom:1px solid #1b243055}#info p,#info ul{margin:6px 0}#info ul{padding-left:1.3em}#info a{color:#8a2a1c}#info form{float:right}#info button{all:unset;cursor:pointer;padding:6px 10px;font-size:22px;line-height:1}#info button:focus-visible{outline:2px solid #b8382b}
+.fail::after{content:"この画面には WebGL2 が要ります。新しいブラウザで開いてください。";position:fixed;inset:0;display:grid;place-items:center;color:#f6ecd2;font:17px/1.8 serif;padding:2em}
+@media (prefers-reduced-motion:reduce){#who button{animation:none!important}}
+</style></head><body data-mode="load">
+<canvas id="gl" role="img" aria-label="夕方の高知の町。大勢の「わたし」が、灯りのついた家へ向かう"></canvas>
+<button id="me" class="pin" hidden aria-label="出発地。つかんで動かす。矢印キーでも動く"></button><button id="go" class="pin" hidden aria-label="行き先。つかんで動かす。矢印キーでも動く"></button>
+<button id="dots" class="pin" hidden aria-label="待たせたバスを、もとにもどす"></button><button id="bus" class="pin" hidden aria-label="乗りそこねたバス。押しているあいだ、バスが待つ"></button>
+<div id="sun" class="pin" hidden role="slider" tabindex="0" aria-label="時刻" aria-valuemin="0" aria-valuemax="170" aria-valuenow="0"></div>
+<div id="who"></div><button id="i" aria-label="このページについて">i</button>
+<dialog id="info"><div><!--INFO--></div></dialog>
+<script>/*INLINE*/;try{if(parent!==window&&parent.SCENE){window.FROM=parent.SCENE;window.INLINE=parent.INLINE;window.FULL=parent.FULL}}catch(e){}</script>
+<script id="core">/*CORE*/</script><script id="work" type="text/plain">/*WORKER*/</script>
+<script>/*SHADERS*/
+/*GL*/
+/*FIG*/
+/*STORY*/
+/*WORLD*/
+/*SCENE*/
+/*UI*/</script></body></html>
